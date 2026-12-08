@@ -1,5 +1,5 @@
 --!strict
--- Signal: events between modules (docs/workflow/CODING.md "Foundation kit").
+-- Signal: events between modules (docs/old/workflow/CODING.md "Foundation kit").
 
 export type Connection = {
 	Disconnect: (self: Connection) -> (),

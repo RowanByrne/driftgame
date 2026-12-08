@@ -1,7 +1,7 @@
 --!strict
 -- SAMPLE DATA, not game state: snapshots for `ScoreHudView`, one per state the score panel
 -- can be in, big numbers included, for previewing and measuring it without playing to that
--- state (docs/workflow/UI.md "Each screen is a view").
+-- state (docs/old/workflow/UI.md "Each screen is a view").
 
 local fixtures: {[string]: any} = {
 	-- A run just started.

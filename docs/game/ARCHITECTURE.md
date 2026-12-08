@@ -1,6 +1,6 @@
 # Architecture
 
-This game's code as built: what each module does and where things are registered. The rules every game follows are in docs/workflow/CODING.md; what other code relies on (data, remotes, tags, attributes, events) is in `CONTRACTS.md` and `EVENT-CATALOG.md`. Started in the Foundation phase; update it in the same commit as the code it describes. Replace each prompt with the answer.
+This game's code as built: what each module does and where things are registered. The rules every game follows are in docs/old/workflow/CODING.md; what other code relies on (data, remotes, tags, attributes, events) is in `CONTRACTS.md` and `EVENT-CATALOG.md`. Started in the Foundation phase; update it in the same commit as the code it describes. Replace each prompt with the answer.
 
 **Where it stands:** the game remains a prototype, with the drift, run, score, garage and admin systems listed below implemented. T-201 supplies the first small native UI kit for settings. DataService, PlayerData, a general Sounds API, notifications, analytics and live config remain unbuilt. The prototype garage uses its documented throwaway development store; it is not a player-profile foundation. The current phase is recorded in `PROJECT.md`.
 
@@ -103,7 +103,7 @@ Where each kind of thing is listed in code, so nothing gets scattered.
 
 ## Studio tools
 
-> What tests and agents can reach (docs/workflow/TESTING.md).
+> What tests and agents can reach (docs/old/workflow/TESTING.md).
 
 - **Debug bridge members:**
   - Server, `game.ServerStorage.DebugBridge:Invoke(...)`: `PlaygroundService:DebugState()`, `DebugWalk(stepId, lateral, every)`, `DebugBounds()` and `DebugObstacles()`, `TrackService:DebugState()` and `DebugRoadWidths(lines?)`, `CarService:DebugState()`, `DebugRespawn(userId?)`, `DebugCross(world?, userId?)` (puts the car in the other world), `DebugGroundUnder(position)` and `DebugBelieve(userId, position)` (tells the server it has agreed a car is there -- every question about which world a car is in hangs off that one position, and a test with no client cannot send a `CarState` the movement check would accept), `RoadService:DebugState()`, `DebugAdvance(position)`, `DebugAdvanceTo(n)`, `DebugGenerator()`, `DebugPieces()`, `DebugPress(want, userId?)` (presses the start button through the real handler, guards and all), `DebugJoin(userId)` / `DebugLeave(userId)` (a second driver with no car behind it, because Studio gives a test one player), `DebugTick()` and `DebugClearLimits()`, and `DebugDriftTests "useCar" <key>` (moves the SERVER's car and re-dresses every live one). `DebugRunTests` takes `"run"` or `"drive"` and **needs a playtest with a player in it**.
@@ -116,7 +116,7 @@ Where each kind of thing is listed in code, so nothing gets scattered.
 
 ## Vendored libraries
 
-> One row per library in `src/` (docs/workflow/CODING.md "Third-party code"). Source is its GitHub repo, like `github.com/owner/name`, so Rocco can check for new releases; local patches are what we changed, or "none".
+> One row per library in `src/` (docs/old/workflow/CODING.md "Third-party code"). Source is its GitHub repo, like `github.com/owner/name`, so Rocco can check for new releases; local patches are what we changed, or "none".
 
 | Library | Version | Source | Local patches |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 --!strict
 -- Road: the endless road's own numbers, and none of them in the logic
--- (docs/game/features/spline-road.md, docs/workflow/CODING.md "Foundation kit"). The road
+-- (docs/game/features/spline-road.md, docs/old/workflow/CODING.md "Foundation kit"). The road
 -- is the spline road: its curve's numbers are `Config.Spline`, and these are where it is,
 -- how wide, what it is drawn with, and the run's window. The piece road whose numbers
 -- filled this file went in T-249 (features/legacy-removal.md).
@@ -85,7 +85,7 @@ return {
 
 	-- ------------------------------------------------------------- what the road is made of
 	-- Built-in materials only -- no uploaded textures anywhere in this game yet (art
-	-- approval is the user's and has not happened, `docs/workflow/ART-PIPELINE.md`).
+	-- approval is the user's and has not happened, `docs/old/workflow/ART-PIPELINE.md`).
 	-- Roblox projects a material's grain in WORLD space, so asphalt on the slab streams
 	-- past the car for free: no parts, no ids, and it works at every speed. It is the
 	-- floor under the markings, not a substitute for them -- grain this fine reads as

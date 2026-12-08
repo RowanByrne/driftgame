@@ -101,7 +101,7 @@ Everything keeps the current rules: built once, switched with `Enabled` and `Rat
 
 ## Art the user picks
 
-All from `tools\imagegen.ps1` with `-Transparent`, which gave real alpha for the vista (`assets/painted-vista/MANIFEST.md`). References are `assets/painted-vista/cloud-oil-03.png` and the two concept paintings with smoke and debris, as mood only. Record every candidate in `assets/particles/MANIFEST.md`.
+All from `docs/old/tools\imagegen.ps1` with `-Transparent`, which gave real alpha for the vista (`assets/painted-vista/MANIFEST.md`). References are `assets/painted-vista/cloud-oil-03.png` and the two concept paintings with smoke and debris, as mood only. Record every candidate in `assets/particles/MANIFEST.md`.
 
 - **Billows**: 2 to 4 candidates. Each is a sheet of four separate puffs, one per quadrant, on a clear canvas, in the vista's oil hand. Vary the medium (oil impasto, gouache, soft anime cel). The prompt asks for even top light and neutral colour so the game can tint it.
 - **Grass bits**: 2 to 3 candidates, a 4x4 set on one clear canvas (ART-PIPELINE: "a set goes on one sheet" so it's one hand).

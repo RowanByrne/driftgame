@@ -1,6 +1,6 @@
 --!nonstrict
 -- RoadMapView: the road-ahead map, top left (docs/game/features/road-ahead-map.md, T-234,
--- docs/workflow/UI.md). Programmer art, in the settings style's colours.
+-- docs/old/workflow/UI.md). Programmer art, in the settings style's colours.
 --
 -- A VIEW, and only that (UI.md "Each screen is a view"): it builds the panel and draws it
 -- from a plain table. It reads no remote and no controller; `RoadMapController` hands it a

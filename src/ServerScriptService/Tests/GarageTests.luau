@@ -1,6 +1,6 @@
 --!nonstrict
 -- GarageTests: the car tuner's automated checks
--- (docs/game/features/car-tuner.md "Testing", docs/workflow/TESTING.md).
+-- (docs/game/features/car-tuner.md "Testing", docs/old/workflow/TESTING.md).
 --
 -- Run it from the server debug bridge:
 --   game.ServerStorage.DebugBridge:Invoke("DebugGarageTests", "run")

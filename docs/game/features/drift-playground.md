@@ -1,6 +1,6 @@
 # Feature: Drift playground
 
-**Status:** built (prototype). **Owner task:** `T-004`, branch `agent/playground-open` (`docs/CLAIMS.md`). The world it describes is in `WORLD.md`; the numbers are in `src/ServerScriptService/Playground/Layout.luau`.
+**Status:** built (prototype). **Owner task:** `T-004`, branch `agent/playground-open` (`docs/old/CLAIMS.md`). The world it describes is in `WORLD.md`; the numbers are in `src/ServerScriptService/Playground/Layout.luau`.
 
 The world the prototype is felt in: "a basic baseplate world with some obstacles to drift around" (`ROADMAP.md` "Next"). Not the game's map, and nothing in it survives into the real one except the lessons.
 
@@ -26,7 +26,7 @@ Driving off the plate drops the car; it respawns at `Spawn`. There is no scoring
 ## Rules and numbers
 
 - **Built by code at runtime,** not by hand in Studio, so it is in git, is the same in every lane and place, and can be changed in a commit. Recorded in `ARCHITECTURE.md` "World and streaming".
-- **One layout module** holds every position and size; the builder reads it and creates the parts. No positions anywhere else (`docs/workflow/WORLD-BUILDING.md`).
+- **One layout module** holds every position and size; the builder reads it and creates the parts. No positions anywhere else (`docs/old/workflow/WORLD-BUILDING.md`).
 - **Flat unless it earns its elevation.** The plate is flat to a thousandth of a stud. Only two things rise out of it, the banked circle and the ramp, and only because `features/drift-model.md` "Rules and numbers" -> Ground needs a banked surface and an airborne case.
 - **Obstacles are walls, never floors.** A building or a pillar is deliberately *not* tagged `DriftSurface`, so the model's ground ray misses it: driving into one is a collision, not a climb.
 - **A floor has sides, and they are walls too.** The bowl and the ramp are 14-stud prisms standing up to 9 studs out of the plate, and the model is solid against their vertical faces however they are tagged: what makes something a wall is its geometry, not its tag (`Drift/World`, `T-026`). So no raised feature may have an edge the player is meant to drive on to that is taller than a kerb — a quarter of a stud, as the plate's own `Surface.height` is — or it has to be reached up a slope.

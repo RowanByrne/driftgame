@@ -1,6 +1,6 @@
 # Feature: Garage and car customization
 
-**Status:** approved 2026-11-10 (T-100), building: T-101 catalog (built: the catalog, fitting and saving, no drawing), T-102 room, T-103 menus, T-104 paint and wheels, T-105 kits, T-106 feel. **Owner task:** see `docs/CLAIMS.md`.
+**Status:** approved 2026-11-10 (T-100), building: T-101 catalog (built: the catalog, fitting and saving, no drawing), T-102 room, T-103 menus, T-104 paint and wheels, T-105 kits, T-106 feel. **Owner task:** see `docs/old/CLAIMS.md`.
 
 ## Goal
 

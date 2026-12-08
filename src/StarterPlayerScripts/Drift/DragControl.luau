@@ -26,7 +26,7 @@
 -- only ever wanted one number.
 --
 -- Programmer art: the slider is Drift/SliderHud and exists only while the finger is down
--- (docs/workflow/UI.md). The two buttons are the handbrake, which is only there to stop
+-- (docs/old/workflow/UI.md). The two buttons are the handbrake, which is only there to stop
 -- the car once a run is over, and the debug readout's toggle.
 --
 -- THE HANDBRAKE BUTTON IS A TOGGLE (T-041): one click or tap and the car brakes until it
@@ -314,7 +314,7 @@ function DragControl:DebugSettings(mode: string?, sensitivity: number?)
 end
 
 -- Studio only: act out the real gesture, so a test exercises the control the player uses
--- rather than the override that bypasses it (docs/workflow/TESTING.md). The finger goes
+-- rather than the override that bypasses it (docs/old/workflow/TESTING.md). The finger goes
 -- down at `originPx` across the screen, the middle of it by default, and moves `offsetPx`
 -- from there -- which is what tells the two input modes apart, because only `dynamic`
 -- measures from where the finger landed. `nil` lifts it.

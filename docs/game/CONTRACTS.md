@@ -1,12 +1,12 @@
 # Contracts
 
-Everything code relies on across modules and tasks: data, remotes, tags, attributes, paths and service APIs. Code against this doc. A change to it goes in the same commit as the code, and a change other tasks build on goes in first, as its own small commit (docs/workflow/CONDUCTOR.md "Main"). Analytics events have their own contract in `EVENT-CATALOG.md`. Replace each prompt with the answer.
+Everything code relies on across modules and tasks: data, remotes, tags, attributes, paths and service APIs. Code against this doc. A change to it goes in the same commit as the code, and a change other tasks build on goes in first, as its own small commit (docs/old/workflow/CONDUCTOR.md "Main"). Analytics events have their own contract in `EVENT-CATALOG.md`. Replace each prompt with the answer.
 
 ## Data
 
 ### Stores
 
-> Every data store the game uses. Moving a store up a version starts everyone fresh (docs/workflow/LAUNCH.md "Launch wipe"), and each store needs a right-to-be-forgotten template keyed the same way.
+> Every data store the game uses. Moving a store up a version starts everyone fresh (docs/old/workflow/LAUNCH.md "Launch wipe"), and each store needs a right-to-be-forgotten template keyed the same way.
 
 | Store | Kind (standard or ordered) | Key | What it holds |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Everything code relies on across modules and tasks: data, remotes, tags, attribu
 
 ### Profile
 
-**Schema version:** 1. A change to the profile ships with a migration, tested on saved data from the previous version (docs/workflow/CODING.md "Saving").
+**Schema version:** 1. A change to the profile ships with a migration, tested on saved data from the previous version (docs/old/workflow/CODING.md "Saving").
 
 > Every profile key. Keys starting with `_` are server-only: they're saved, but never sent to the client.
 
@@ -64,10 +64,10 @@ Everything code relies on across modules and tasks: data, remotes, tags, attribu
 
 | Tag or attribute | On | Set by | Used by |
 |---|---|---|---|
-| attr `__lync_port` | Workspace (Studio only) | Set by hand per place (docs/workflow/LANES.md) | Lync |
-| attr `__test_profile` | Workspace (Studio only) | Set by hand in worker places | DataService (docs/workflow/TESTING.md) |
-| attr `__agent_play` | Workspace (Studio only) | Agents, before each playtest | The quiet-playtest module (docs/workflow/TESTING.md) |
-| attr `__studio_audio` | Workspace (Studio only) | Agents, for deliberate audio tests | The quiet-playtest module (docs/workflow/TESTING.md) |
+| attr `__lync_port` | Workspace (Studio only) | Set by hand per place (docs/old/workflow/LANES.md) | Lync |
+| attr `__test_profile` | Workspace (Studio only) | Set by hand in worker places | DataService (docs/old/workflow/TESTING.md) |
+| attr `__agent_play` | Workspace (Studio only) | Agents, before each playtest | The quiet-playtest module (docs/old/workflow/TESTING.md) |
+| attr `__studio_audio` | Workspace (Studio only) | Agents, for deliberate audio tests | The quiet-playtest module (docs/old/workflow/TESTING.md) |
 | attr `__runoff_by` | Workspace (Studio only) | Agents, to compare who draws the runoff | `Road/Ground.runoffBy` (`"road"` or `"ground"`, read when a run's drawing starts; T-251) |
 | attr `__tarmac_texture` | Workspace (Studio only) | Agents, to compare with the old flat tarmac | `Road/RoadTexture.enabled()`: `false` turns the painted tarmac off from the next chunk built (start a new run; T-268) |
 | attr `__gravel_texture` | Workspace (Studio only) | Agents, to compare with the old gravel | `Road/RoadTexture.gravelEnabled()`: `false` gives plain bevels, no gravel runoff strips, and gravel-coloured ground under the runoff again, from the next chunk built (T-270) |
@@ -239,7 +239,7 @@ The five simulation parts (`Body`, `WheelFL`…`WheelRR`, at `wheelOffsets()`) a
 | `CarEntryController` | `EnterGarage` / `LeaveGarage` / `InGarage` | `() -> ()` / `(cf: CFrame?) -> ()` / `() -> boolean` | Mode `garage` (`T-103`): the finger lets go, and the GET OUT button, `F` and Y are off. `LeaveGarage(cf)` drives from `cf`; with no `cf` (a respawn called the visit off) the server's own `CarEnter` answer that follows does it |
 | `GarageController` | `RequestGarage` / `RequestFit` / `RequestDriveOut` / `DebugState` / `DebugAction` / `DebugLooks` / `DebugFitRaw` | `() -> (boolean, reason?)` / `(category?, choice?) -> (boolean, reason?)` / `() -> (boolean, reason?)` / `() -> {...}` / `(action, a?, b?) -> DebugState` / `() -> CarLooks.describe?` / `(category, choice) -> {...}` | The garage on the client (`T-103`). `DebugAction` presses a menu action as the view fires it: `("tab", id)`, `("select", partId)`, `("paint", field, optionId)`, `("fit")`, `("back")`, `("driveOut")`. A preview is drawn on the car's `CarLooksController` state and never sent; reverting redraws it from the car's `Fit_*` attributes. `DebugFitRaw` asks for a fit the menu would never offer, to see a refusal reach the list |
 | `Shared/Loader` | `load` | `(folder: Instance?, label: string) -> { [string]: any }` | Requires each ModuleScript child, `Init()` by `Priority`, then `Start()` in threads |
-| `Shared/Loader` | `bridge` | `(loaded, parent: Instance, testsFolder: Instance?) -> BindableFunction?` | The Studio-only `DebugBridge` (docs/workflow/TESTING.md) |
+| `Shared/Loader` | `bridge` | `(loaded, parent: Instance, testsFolder: Instance?) -> BindableFunction?` | The Studio-only `DebugBridge` (docs/old/workflow/TESTING.md) |
 | `Shared/CarModel` | `build` | `() -> Model` | The car, built by code: a `Body` and four `Wheel*` anchored parts at `wheelOffsets()`, plus a `Shell` model of matching groups when a body is configured -- or any `Shell` of v2 rig groups put on with `dress` ("The car rig"). Nothing that moves itself |
 | `Shared/Cars/Rig` | `assemble` / `write` / `fromBlender` / `hubOf` | `(ShellSpec) -> Model` / `(group, GroupSpec) -> ()` / `(Vector3, ride) -> Vector3` / `(wheel) -> string` | `assemble` builds a v2 `Shell` from parts already placed in the car's frame: `{ body = { BasePart }, groups = { { name, kind, pivot, axis?, open?, steer?, at?, on?, seconds?, lamp?, wheel?, parts } }, seat?, exit?, floor? }`. It takes the parts over (anchored, no collision, query or touch), gives each its `L`, and writes every attribute, `Rig`, `G` and the points. The entry point for an imported model |
 | `Shared/CarParts` | `describe` / `isRig` | `(carOrShell) -> Desc?` / `(inst?) -> boolean` | A car's rig read off its shell: `{ groups, byName, order, seat, exit, floor }`. Nil until every group has arrived (`G`); cached per shell |
@@ -314,7 +314,7 @@ The five simulation parts (`Body`, `WheelFL`…`WheelRR`, at `wheelOffsets()`) a
 
 ## Place settings
 
-> Settings made in Studio, not in git, and set the same way in every place: the Main place, every lane, and the published game (docs/workflow/LANES.md "Add a lane").
+> Settings made in Studio, not in git, and set the same way in every place: the Main place, every lane, and the published game (docs/old/workflow/LANES.md "Add a lane").
 
 - `Workspace.StreamingEnabled`: **off** (`ARCHITECTURE.md` "World and streaming"): the playground is small, and streaming surfaces in under a fast car would be felt as the ground failing a ray.
 

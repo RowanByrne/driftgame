@@ -1,9 +1,9 @@
 # Game page
 
-What players see before they join, exactly as published on the Creator Dashboard. The agent drafts the text and makes the images; the user publishes them, or asks the agent to in the browser (docs/workflow/RELEASING.md "Game page"). Events and their cards are in `CALENDAR.md`. Replace each prompt with the answer.
+What players see before they join, exactly as published on the Creator Dashboard. The agent drafts the text and makes the images; the user publishes them, or asks the agent to in the browser (docs/old/workflow/RELEASING.md "Game page"). Events and their cards are in `CALENDAR.md`. Replace each prompt with the answer.
 
 - **Word for word.** Record what's live exactly as published, and read it back after saving: Roblox's text filter can turn text into `####`.
-- **No one else's names.** No other company's game names or trademarks, not even as "inspired by" (docs/workflow/LAUNCH.md "Roblox rules").
+- **No one else's names.** No other company's game names or trademarks, not even as "inspired by" (docs/old/workflow/LAUNCH.md "Roblox rules").
 - **Keep the history.** When something changes, move the old version to "Previous" with its dates instead of deleting it.
 
 ## Name
@@ -18,7 +18,7 @@ What players see before they join, exactly as published on the Creator Dashboard
 
 ## Icon and thumbnails
 
-> Approved files live in `assets/marketing/` (docs/workflow/ART-PIPELINE.md).
+> Approved files live in `assets/marketing/` (docs/old/workflow/ART-PIPELINE.md).
 
 | Slot | File | Asset id | Live since |
 |---|---|---|---|
@@ -28,7 +28,7 @@ What players see before they join, exactly as published on the Creator Dashboard
 
 ## Thumbnail directions
 
-Directions for new thumbnails, from the agent, in the form in docs/workflow/RELEASING.md "Thumbnails". Rocco's Thumbnails view lists them and makes concepts from one in a click. Rocco reads them: keep each one's marker line and field names.
+Directions for new thumbnails, from the agent, in the form in docs/old/workflow/RELEASING.md "Thumbnails". Rocco's Thumbnails view lists them and makes concepts from one in a click. Rocco reads them: keep each one's marker line and field names.
 
 ## Social links
 

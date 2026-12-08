@@ -1,6 +1,6 @@
 --!nonstrict
 -- Loader: the shared half of the Services and Controllers loaders
--- (docs/workflow/CODING.md "Layout" and "Foundation kit").
+-- (docs/old/workflow/CODING.md "Layout" and "Foundation kit").
 --
 -- Every direct ModuleScript child of the folder is required, then:
 --   Init()  on all of them, highest Priority first, in order, and nothing yields here.
@@ -74,7 +74,7 @@ function Loader.load(folder: Instance?, label: string): Loaded
 	return loaded
 end
 
--- The Studio-only debug bridge (docs/workflow/TESTING.md "Reaching live game state").
+-- The Studio-only debug bridge (docs/old/workflow/TESTING.md "Reaching live game state").
 -- Invoke(name, member, ...) where name is a loaded module, or Debug<Name>Tests for a
 -- module in the tests folder. A function member is called as a method; anything else is
 -- returned as it is.

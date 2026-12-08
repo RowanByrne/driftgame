@@ -1,6 +1,6 @@
 --@localscript
 -- RoadHud: the start button, at the top of the screen
--- (docs/game/features/endless-run.md "The button", docs/workflow/UI.md).
+-- (docs/game/features/endless-run.md "The button", docs/old/workflow/UI.md).
 --
 -- The user asked for exactly this and nothing more: "have it be a button you press at the
 -- top of the screen to start the endless mode". So it is one button, plainly styled,

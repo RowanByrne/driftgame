@@ -39,7 +39,7 @@ local DriftModel = require(script.Parent.Model)
 local Engine = require(script.Parent.Engine)
 local SoundLevels = require(script.Parent.SoundLevels)
 
--- An agent's playtest makes no sound (docs/workflow/TESTING.md "Studio test kit"). Asked
+-- An agent's playtest makes no sound (docs/old/workflow/TESTING.md "Studio test kit"). Asked
 -- ONCE, here, at client start. The LOGIC is unaffected: the rpm, the gear, the pitches and
 -- the volumes are computed and reported whether it is quiet or not, and only what reaches
 -- the `Sound`s is muted.

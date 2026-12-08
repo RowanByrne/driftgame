@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Turns a folder of SVG glyphs into white PNG masters, one atlas (<= 1024 px), atlas.json, a native-size
-  contact sheet and, optionally, a Luau registry (docs/workflow/ART-PIPELINE.md "Icons drawn in code").
+  contact sheet and, optionally, a Luau registry (docs/old/workflow/ART-PIPELINE.md "Icons drawn in code").
 
 .DESCRIPTION
   Each SVG is rendered at -Render px by headless Microsoft Edge (present on every Windows 11 PC, so no

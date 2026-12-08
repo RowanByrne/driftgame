@@ -1,6 +1,6 @@
 # Roadmap
 
-What we're building, in what order. The current phase is in `PROJECT.md`; the phases are in docs/workflow/WORKFLOW.md. Started in the Pitch phase. After launch, the weekly review of the numbers steers it (docs/workflow/DASHBOARDS.md shows where to find them). Replace each prompt with the answer.
+What we're building, in what order. The current phase is in `PROJECT.md`; the phases are in docs/old/workflow/WORKFLOW.md. Started in the Pitch phase. After launch, the weekly review of the numbers steers it (docs/old/workflow/DASHBOARDS.md shows where to find them). Replace each prompt with the answer.
 
 ## Milestones
 
@@ -39,7 +39,7 @@ Core loop: a basic baseplate world with some obstacles to drift around, to feel 
 
 ## After launch
 
-> How the game keeps going once it's live: how often updates ship, the kinds of update (new content, live events, seasons, fixes and tuning), and the plan for the first 4 to 8 weeks. Each dated update gets a card in `live/CALENDAR.md`; the weekly numbers that steer this come from Rocco's Metrics (docs/workflow/DATA-SYSTEM.md).
+> How the game keeps going once it's live: how often updates ship, the kinds of update (new content, live events, seasons, fixes and tuning), and the plan for the first 4 to 8 weeks. Each dated update gets a card in `live/CALENDAR.md`; the weekly numbers that steer this come from Rocco's Metrics (docs/old/workflow/DATA-SYSTEM.md).
 
 - **Cadence:**
 - **Kinds of update:**

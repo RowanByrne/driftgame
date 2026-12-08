@@ -69,7 +69,7 @@ local KEY_PREFIX = "garage_"
 -- DataStore calls from an unpublished place -- so in Studio this keeps the garage in a
 -- table that lives as long as the server. Saving, loading, editing and the whole round
 -- trip all work there; what does not survive is stopping the playtest
--- (docs/workflow/TESTING.md, "No DataStores in unpublished places").
+-- (docs/old/workflow/TESTING.md, "No DataStores in unpublished places").
 --
 -- The rule is the kit's: memory mode ONLY in Studio or with no place id. A live server
 -- never silently falls back to it -- it retries and warns, because pretending to have

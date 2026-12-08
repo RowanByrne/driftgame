@@ -1,6 +1,6 @@
 # Monetization
 
-What players can buy and why it's worth it. The user fills this in early to mid project, during Production, so features leave room for what will be sold; it's built in its own Monetization phase after UI (docs/workflow/WORKFLOW.md). Product ids and dashboard settings live in `live/EXPERIENCE.md`, purchase code follows docs/workflow/CODING.md "Server rules", and the launch checks are in LAUNCH.md "Purchases". Prices and what to sell are the user's call. Replace each prompt with the answer.
+What players can buy and why it's worth it. The user fills this in early to mid project, during Production, so features leave room for what will be sold; it's built in its own Monetization phase after UI (docs/old/workflow/WORKFLOW.md). Product ids and dashboard settings live in `live/EXPERIENCE.md`, purchase code follows docs/old/workflow/CODING.md "Server rules", and the launch checks are in LAUNCH.md "Purchases". Prices and what to sell are the user's call. Replace each prompt with the answer.
 
 ## Targets
 
@@ -54,8 +54,8 @@ The user sets these before any offer is designed.
 ## Measuring it
 
 - **Only real receipts count.** A cancelled prompt, a refund or a repeated receipt is not a conversion. The Creator Hub's revenue numbers are the authority.
-- **Track** payer conversion, revenue per daily player and per payer, repeat payers, and each offer's share (docs/workflow/DASHBOARDS.md).
-- **Change one thing at a time**, and test it with an experiment when the game has the players for one (docs/workflow/EXPERIMENTS.md). Never inflate conversion with token-price offers.
+- **Track** payer conversion, revenue per daily player and per payer, repeat payers, and each offer's share (docs/old/workflow/DASHBOARDS.md).
+- **Change one thing at a time**, and test it with an experiment when the game has the players for one (docs/old/workflow/EXPERIMENTS.md). Never inflate conversion with token-price offers.
 
 ## Retired offers
 

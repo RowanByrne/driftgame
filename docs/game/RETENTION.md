@@ -1,6 +1,6 @@
 # Retention
 
-What brings players back: every hook, how often it fires, what it gives, and how it's doing. Each hook's detail is its own spec in `features/`. Rewards for coming back follow docs/workflow/PLATFORM-RISKS.md "Engagement incentives". Started in Production and kept current after launch. Replace each prompt with the answer.
+What brings players back: every hook, how often it fires, what it gives, and how it's doing. Each hook's detail is its own spec in `features/`. Rewards for coming back follow docs/old/workflow/PLATFORM-RISKS.md "Engagement incentives". Started in Production and kept current after launch. Replace each prompt with the answer.
 
 ## Why players come back
 
@@ -20,7 +20,7 @@ What brings players back: every hook, how often it fires, what it gives, and how
 
 ## Measured
 
-> Day 1, day 7 and day 30 retention over time, and what each hook did to them. The numbers come from Rocco's Metrics (docs/workflow/DATA-SYSTEM.md) and the Creator Hub (docs/workflow/DASHBOARDS.md).
+> Day 1, day 7 and day 30 retention over time, and what each hook did to them. The numbers come from Rocco's Metrics (docs/old/workflow/DATA-SYSTEM.md) and the Creator Hub (docs/old/workflow/DASHBOARDS.md).
 
 | Week | D1 | D7 | D30 | What changed |
 |---|---|---|---|---|

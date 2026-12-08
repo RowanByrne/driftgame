@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Serves one folder read-only over http on the loopback address, for the Studio MCP upload_image tool,
-  then stops itself (docs/workflow/ART-PIPELINE.md "Images", step 5).
+  then stops itself (docs/old/workflow/ART-PIPELINE.md "Images", step 5).
 
 .DESCRIPTION
   upload_image takes http URLs, not file paths. This listens on 127.0.0.1 only (never another

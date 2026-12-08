@@ -1,6 +1,6 @@
 --!strict
 -- Score: every number the endless run's score is made of, and none of them in the logic
--- (docs/game/features/endless-score.md "Rules and numbers", docs/workflow/CODING.md
+-- (docs/game/features/endless-score.md "Rules and numbers", docs/old/workflow/CODING.md
 -- "Foundation kit").
 --
 -- The maths is the reference's, read off its decompile (features/drift-model.md "Score"),

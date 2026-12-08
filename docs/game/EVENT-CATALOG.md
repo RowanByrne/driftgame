@@ -1,6 +1,6 @@
 # Event catalog
 
-Every analytics event this game sends, and what each field means. The rules (naming, slots, limits, client checks) are in docs/workflow/ANALYTICS.md; the code copy of this catalog is the events registry module (`ARCHITECTURE.md` "Registries"). A feature's events go here before it's done. Replace each prompt with the answer.
+Every analytics event this game sends, and what each field means. The rules (naming, slots, limits, client checks) are in docs/old/workflow/ANALYTICS.md; the code copy of this catalog is the events registry module (`ARCHITECTURE.md` "Registries"). A feature's events go here before it's done. Replace each prompt with the answer.
 
 ## Standard slice
 

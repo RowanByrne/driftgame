@@ -1,5 +1,5 @@
 --!strict
--- Net: the remotes registry (docs/workflow/CODING.md "Foundation kit").
+-- Net: the remotes registry (docs/old/workflow/CODING.md "Foundation kit").
 -- The server creates every remote in its service's Init; the client waits for them.
 -- Every remote is listed in docs/game/CONTRACTS.md. Names are flat: <Feature><Action>.
 

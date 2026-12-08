@@ -1,7 +1,7 @@
 --!nonstrict
 -- Layout: every position and size in the playground, and nothing else.
 -- The builder reads this and makes the parts; no coordinate lives anywhere else
--- (docs/workflow/WORLD-BUILDING.md "Rules", features/drift-playground.md).
+-- (docs/old/workflow/WORLD-BUILDING.md "Rules", features/drift-playground.md).
 --
 -- The world is an open testing ground, not a course: a flat plate, an open yard with
 -- the spawn in the middle of it, a district of blocky buildings making streets and

@@ -8,15 +8,11 @@
 			"../art/",
 			"../backups/",
 			"../scratch/",
-			"../../template/repo/",
-			"../../_tools/rocco/",
 			"../../repo/",
 			"../../places/",
 			"../../art/",
 			"../../backups/",
-			"../../scratch/",
-			"../../../template/repo/",
-			"../../../_tools/rocco/"
+			"../../scratch/"
 		]
 	}
 }

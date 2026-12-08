@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds the contact sheet the user picks from: each candidate shown in its real slot at native size,
-  then magnified, with its visible aspect checked against the slot (docs/workflow/ART-PIPELINE.md "Images").
+  then magnified, with its visible aspect checked against the slot (docs/old/workflow/ART-PIPELINE.md "Images").
 
 .DESCRIPTION
   For every candidate PNG the visible rect (alpha >= -AlphaThreshold) is drawn into a -Slot sized box,

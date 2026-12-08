@@ -1,6 +1,6 @@
 # UI inventory
 
-Every layout, screen and component in this game's UI, and where each one stands. Started with the first screens, when the layouts are decided, and completed in the UI phase (docs/workflow/UI.md). Replace each prompt with the answer.
+Every layout, screen and component in this game's UI, and where each one stands. Started with the first screens, when the layouts are decided, and completed in the UI phase (docs/old/workflow/UI.md). Replace each prompt with the answer.
 
 **This file is still mostly empty, and that is a gap, not a decision.** The game already has five
 runtime-built screens — the debug readout, the steering slider, the handbrake and DBG buttons, the

@@ -1,6 +1,6 @@
 --!strict
 -- SAMPLE DATA, not game state: snapshots for `RoadMapView`, for previewing and measuring the
--- map without driving to the bend (docs/workflow/UI.md "Each screen is a view"). Each road
+-- map without driving to the bend (docs/old/workflow/UI.md "Each screen is a view"). Each road
 -- is laid here from a list of (length, radius) pieces, road-up, the car at the origin.
 
 local EVERY = 16

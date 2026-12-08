@@ -4,7 +4,7 @@ Everything about how a player controls and sets up the game: the controls on eve
 
 ## Controls
 
-> Every action and its control on each input type, and where the action is available. Every action works on all three (docs/workflow/CODING.md); on-screen hints show the control for the input in use.
+> Every action and its control on each input type, and where the action is available. Every action works on all three (docs/old/workflow/CODING.md); on-screen hints show the control for the input in use.
 
 | Action | Keyboard and mouse | Gamepad | Touch | Available |
 |---|---|---|---|---|
@@ -32,7 +32,7 @@ The smoked-glass page has Steering, Interface, Graphics and Sound categories. Se
 
 ## From Roblox
 
-> What the game reads from the player's own Roblox settings and device, and how it responds (docs/workflow/UI.md "Player settings").
+> What the game reads from the player's own Roblox settings and device, and how it responds (docs/old/workflow/UI.md "Player settings").
 
 | Roblox setting | How the game responds |
 |---|---|

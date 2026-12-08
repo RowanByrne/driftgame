@@ -2,7 +2,7 @@
 
 The spline road's grass runoff texture (`features/mountain-road.md` "The grass's texture"). Candidates live in `..\art\generated\grass-texture\` (outside git).
 
-Image tool: `tools\imagegen.ps1` (Codex built-in image generation, Codex app CLI `f71a721e0e6193a9`). The tool's model version is not reported; not checked against OpenAI's newest image release this round.
+Image tool: `docs/old/tools\imagegen.ps1` (Codex built-in image generation, Codex app CLI `f71a721e0e6193a9`). The tool's model version is not reported; not checked against OpenAI's newest image release this round.
 
 | File | Prompt | References | SHA-256 | Status |
 |---|---|---|---|---|

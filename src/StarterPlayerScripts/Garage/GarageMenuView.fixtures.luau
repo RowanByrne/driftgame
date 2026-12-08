@@ -1,7 +1,7 @@
 --!nonstrict
 -- SAMPLE DATA, not game state: snapshots for `GarageMenuView`, one per state the menus
 -- can be in, for previewing and measuring the screen without playing to that state
--- (docs/workflow/UI.md "Each screen is a view"). Built from the real catalog through
+-- (docs/old/workflow/UI.md "Each screen is a view"). Built from the real catalog through
 -- `MenuModel`, so the rows are the rows a player sees.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

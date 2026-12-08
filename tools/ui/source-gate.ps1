@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Disk side of the source gate: hashes changed .luau/.lua files and prints SourceGate.luau with CONFIG
-  filled in, ready to run with execute_luau in the Edit datamodel (docs/workflow/TESTING.md "Every playtest").
+  filled in, ready to run with execute_luau in the Edit datamodel (docs/old/workflow/TESTING.md "Every playtest").
 
 .DESCRIPTION
   Hash: LF-normalised UTF-8 bytes (BOM dropped), h = (h * 31 + byte) mod 2^32, starting at 0, the same

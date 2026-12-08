@@ -1,5 +1,5 @@
 --@script:server
--- The server loader (docs/workflow/CODING.md "Layout").
+-- The server loader (docs/old/workflow/CODING.md "Layout").
 -- Loads every module in Services/, and in Studio puts the debug bridge in ServerStorage.
 -- Services require each other directly, not through here.
 

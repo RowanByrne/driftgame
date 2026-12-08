@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Measures the content anchors a piece of art leaves for native content (docs/workflow/UI.md "Lay out from the art's
+  Measures the content anchors a piece of art leaves for native content (docs/old/workflow/UI.md "Lay out from the art's
   measured anchors"): its socket (the largest enclosed transparent hole) and the body band a plate covers.
 
 .DESCRIPTION

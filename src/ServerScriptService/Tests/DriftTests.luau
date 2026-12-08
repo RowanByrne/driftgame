@@ -1,6 +1,6 @@
 --!nonstrict
 -- DriftTests: the drift model's automated checks
--- (docs/game/features/drift-model.md "Testing", docs/workflow/TESTING.md).
+-- (docs/game/features/drift-model.md "Testing", docs/old/workflow/TESTING.md).
 --
 -- Run it from the server debug bridge:
 --   game.ServerStorage.DebugBridge:Invoke("DebugDriftTests", "run")

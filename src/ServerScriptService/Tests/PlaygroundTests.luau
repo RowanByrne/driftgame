@@ -4,7 +4,7 @@
 -- floating, nothing drivable running through a wall — plus the named spots, the open
 -- yard round the spawn, and the part budget.
 --
--- Run it through the server debug bridge (docs/workflow/TESTING.md):
+-- Run it through the server debug bridge (docs/old/workflow/TESTING.md):
 --   game.ServerStorage.DebugBridge:Invoke("DebugPlaygroundTests", "run")
 
 local CollectionService = game:GetService("CollectionService")

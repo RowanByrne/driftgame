@@ -1,6 +1,6 @@
 # Assets
 
-Approved art that ships in the game, kept in git so every PC and clone has the masters. How art gets here is in docs/workflow/ART-PIPELINE.md.
+Approved art that ships in the game, kept in git so every PC and clone has the masters. How art gets here is in docs/old/workflow/ART-PIPELINE.md.
 
 ## What goes here
 

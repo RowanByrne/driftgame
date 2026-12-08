@@ -2,7 +2,7 @@
 
 > Copy this file to `features/<feature-name>.md` for each feature, link it from `GDD.md` "Systems" (and `ROADMAP.md` if it's in the launch scope), and replace each prompt with the answer. Leave out sections that don't apply.
 
-**Status:** Idea / specced / in progress / built / approved. **Owner task:** the current branch, if one is building it (`docs/CLAIMS.md`).
+**Status:** Idea / specced / in progress / built / approved. **Owner task:** the current branch, if one is building it (`docs/old/CLAIMS.md`).
 
 ## Goal
 
@@ -18,7 +18,7 @@
 
 ## Rules and numbers
 
-> How it works, with the starting tuning values. The live values sit in config modules (CODING.md), or in Roblox configs if they'll change without a publish (docs/workflow/CONFIGS.md).
+> How it works, with the starting tuning values. The live values sit in config modules (CODING.md), or in Roblox configs if they'll change without a publish (docs/old/workflow/CONFIGS.md).
 
 ## UI
 
@@ -42,7 +42,7 @@
 
 ## Platform risks
 
-> The areas in docs/workflow/PLATFORM-RISKS.md this touches (random paid rewards, player text, outside assets, mature content...) and how it stays within the rules, or "none".
+> The areas in docs/old/workflow/PLATFORM-RISKS.md this touches (random paid rewards, player text, outside assets, mature content...) and how it stays within the rules, or "none".
 
 ## Art and sound
 

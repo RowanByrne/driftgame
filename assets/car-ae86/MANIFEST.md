@@ -64,7 +64,7 @@ if enough go, the car falls back to the block.
 
 ## Platform risk -- READ BEFORE THIS SHIPS
 
-`docs/workflow/PLATFORM-RISKS.md`, "Copyright and trademarks": *"No one else's names,
+`docs/old/workflow/PLATFORM-RISKS.md`, "Copyright and trademarks": *"No one else's names,
 characters, music or logos"*, and *"Outside assets: only from the Creator Store, free.
 Record each one."*
 

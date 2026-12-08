@@ -1,5 +1,5 @@
 --@localscript
--- The client loader (docs/workflow/CODING.md "Layout").
+-- The client loader (docs/old/workflow/CODING.md "Layout").
 -- Loads every module in Controllers/, and in Studio puts the debug bridge in PlayerScripts.
 -- Controllers require each other directly, not through here.
 

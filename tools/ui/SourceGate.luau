@@ -1,6 +1,6 @@
 --[[
 SourceGate.luau: proves Studio is running the code on disk before you trust a playtest
-(docs/workflow/TESTING.md "Every playtest").
+(docs/old/workflow/TESTING.md "Every playtest").
 
 Run with execute_luau in the EDIT datamodel. Don't fill CONFIG by hand: tools/ui/source-gate.ps1 hashes
 the files on disk and prints this script with CONFIG filled in. For each module it compares Studio's

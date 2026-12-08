@@ -146,7 +146,7 @@ only").
 
 ## Art and sound
 
-Made with the image tool (`tools\imagegen.ps1`) and recorded in `assets/painted-vista/MANIFEST.md`
+Made with the image tool (`docs/old/tools\imagegen.ps1`) and recorded in `assets/painted-vista/MANIFEST.md`
 (ART-PIPELINE.md). Nothing is uploaded until the user picks it.
 
 - **Ridge strips,** one set per layer, each a wide strip with a transparent sky (`-Transparent`).

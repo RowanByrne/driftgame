@@ -1,6 +1,6 @@
 --!nonstrict
 -- Config: every tuning number in the game, and none of them in the logic
--- (docs/workflow/CODING.md "Foundation kit").
+-- (docs/old/workflow/CODING.md "Foundation kit").
 --
 -- One module per feature, as a child of this one: `Config.Drift`, `Config.Playground`.
 -- They load on first use, so adding one never means editing this file.

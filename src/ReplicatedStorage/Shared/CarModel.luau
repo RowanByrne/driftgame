@@ -446,7 +446,7 @@ local function buildShell(name: string): Model?
 
 	if failed > 0 then
 		-- A third party's uploads: one of them being taken down is a real way for this to
-		-- break (docs/workflow/PLATFORM-RISKS.md, "Copyright and trademarks").
+		-- break (docs/old/workflow/PLATFORM-RISKS.md, "Copyright and trademarks").
 		warn(`[CarModel] body '{name}': {failed} of {built + failed} meshes would not load`)
 	end
 	if built == 0 then

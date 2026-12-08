@@ -1,6 +1,6 @@
 # Experiments
 
-This game's experiments, newest first: what was tested, what happened, and what was decided. How to run one is in docs/workflow/EXPERIMENTS.md.
+This game's experiments, newest first: what was tested, what happened, and what was decided. How to run one is in docs/old/workflow/EXPERIMENTS.md.
 
 | Experiment | Config key | Goal metric | Ran | Result | Decision |
 |---|---|---|---|---|---|

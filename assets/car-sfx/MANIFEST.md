@@ -1,6 +1,6 @@
 # car-sfx
 
-Sound candidates for the car (docs/workflow/AUDIO-PIPELINE.md). All are Creator Store audio,
+Sound candidates for the car (docs/old/workflow/AUDIO-PIPELINE.md). All are Creator Store audio,
 used by id: nothing is downloaded or uploaded, so this folder holds only this record.
 
 ## Floor scrape (T-097)

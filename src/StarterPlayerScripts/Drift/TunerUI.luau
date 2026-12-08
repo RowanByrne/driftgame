@@ -3,7 +3,7 @@
 --
 -- Eight sliders that move the car you are driving, live, THREE that drive those eight,
 -- and a garage of named cars you can come back to. Programmer art, like everything until
--- the UI phase (docs/workflow/UI.md): plain frames, native text, no decoration and none
+-- the UI phase (docs/old/workflow/UI.md): plain frames, native text, no decoration and none
 -- of it is the shop this game will one day have.
 --
 -- THE THREE ARE NOT THE REFERENCE'S THREE BARS. Acceleration, handling and top speed are
@@ -1251,7 +1251,7 @@ toggleAction.Pressed:Connect(Tuner.toggle)
 
 -- The client debug bridge only reaches loaded CONTROLLERS, and this is a LocalScript, so
 -- it puts up its own -- the same shape, next to the other one
--- (docs/workflow/TESTING.md "Reaching live game state"):
+-- (docs/old/workflow/TESTING.md "Reaching live game state"):
 --
 --   game.Players.LocalPlayer.PlayerScripts.TunerBridge:Invoke("DebugState")
 local function debugState()

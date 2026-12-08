@@ -1,5 +1,5 @@
 --!strict
--- QuietPlay: an agent's playtest makes no sound (docs/workflow/TESTING.md "Studio test kit").
+-- QuietPlay: an agent's playtest makes no sound (docs/old/workflow/TESTING.md "Studio test kit").
 -- Sounds and music ask this before they play. It is only ever true in Studio.
 
 local RunService = game:GetService("RunService")

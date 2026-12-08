@@ -163,7 +163,7 @@ function DriftController:Init()
 	-- remote, no packet field, no server instance, and another player's car is silent
 	-- this round. In an agent's playtest they are muted at the instance and go on
 	-- computing, so a silent test still measures the whole state machine
-	-- (ReplicatedFirst/QuietPlay, docs/workflow/TESTING.md).
+	-- (ReplicatedFirst/QuietPlay, docs/old/workflow/TESTING.md).
 	self.engineSound = EngineSound.new()
 	self.skidSound = SkidSound.new()
 	-- The suspension's clunks and the landing (T-223): stepped with the simulation, below.

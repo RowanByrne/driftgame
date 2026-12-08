@@ -1,6 +1,6 @@
 # Pacing
 
-How long things should take: the targets the game's numbers are tuned to hit, and what playtests and live data measured. The numbers themselves live in the config modules (docs/workflow/CODING.md); the economy's shape is in `GDD.md` "Economy". Started in the Core loop phase and kept current after that. Replace each prompt with the answer.
+How long things should take: the targets the game's numbers are tuned to hit, and what playtests and live data measured. The numbers themselves live in the config modules (docs/old/workflow/CODING.md); the economy's shape is in `GDD.md` "Economy". Started in the Core loop phase and kept current after that. Replace each prompt with the answer.
 
 ## Session
 

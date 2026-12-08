@@ -1,6 +1,6 @@
 # UI tools
 
-Scripts for UI art and UI checks, called from `docs/workflow/UI.md`, `ART-PIPELINE.md` and `TESTING.md`.
+Scripts for UI art and UI checks, called from `docs/old/workflow/UI.md`, `ART-PIPELINE.md` and `TESTING.md`.
 
 - **PowerShell tools** run on any Windows 11 PC with nothing to install: Windows PowerShell 5.1, .NET's System.Drawing, and Edge for SVG rendering. They share `lib/RobloxUiTools.ps1`. Run them from `repo\` as `powershell -ExecutionPolicy Bypass -File tools\ui\<tool>.ps1 ...`. Each script's header has its full usage.
 - **Luau tools** are sent whole as `execute_luau` code. Each starts with a `CONFIG` table to fill in, and returns only string-keyed tables.

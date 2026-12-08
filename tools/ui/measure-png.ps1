@@ -5,8 +5,8 @@
 .DESCRIPTION
   The visible rect is the box around pixels with alpha >= -AlphaThreshold (default 8, which ignores the
   faint haze generators leave), grown by -Margin px. Its aspect is what the 20% rule compares against
-  (docs/workflow/UI.md "4. Assets"). This measures the SOURCE file: after upload, measure the decoded image again with
-  DecodeRects.luau, because Roblox rescales anything over ~1024 px (docs/workflow/ART-PIPELINE.md "Images", step 5).
+  (docs/old/workflow/UI.md "4. Assets"). This measures the SOURCE file: after upload, measure the decoded image again with
+  DecodeRects.luau, because Roblox rescales anything over ~1024 px (docs/old/workflow/ART-PIPELINE.md "Images", step 5).
   With -Aspect, each file is also checked against target aspect +/- 20%.
 
 .EXAMPLE

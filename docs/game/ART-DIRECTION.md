@@ -1,6 +1,6 @@
 # Art direction
 
-How this game looks. The world part is set in Production, before the first art round; the UI part in the UI phase's style step (docs/workflow/WORKFLOW.md). Every piece of art is checked against this doc (docs/workflow/ART-PIPELINE.md, UI.md). Replace each prompt with the answer.
+How this game looks. The world part is set in Production, before the first art round; the UI part in the UI phase's style step (docs/old/workflow/WORKFLOW.md). Every piece of art is checked against this doc (docs/old/workflow/ART-PIPELINE.md, UI.md). Replace each prompt with the answer.
 
 ## Pillars
 

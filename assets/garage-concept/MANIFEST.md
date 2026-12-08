@@ -1,6 +1,6 @@
 # Garage interior concepts
 
-Concept art for the garage interior (`docs/game/features/car-customization.md`, T-098). Concepts only: they guide the room's build and are never uploaded. Generated 2026-11-10 with `tools\imagegen.ps1` (Codex image generation); the Codex app's version against OpenAI's newest image release was not checked this round. No references attached.
+Concept art for the garage interior (`docs/game/features/car-customization.md`, T-098). Concepts only: they guide the room's build and are never uploaded. Generated 2026-11-10 with `docs/old/tools\imagegen.ps1` (Codex image generation); the Codex app's version against OpenAI's newest image release was not checked this round. No references attached.
 
 | File (`..\art\generated\garage-concept\`) | Size | SHA-256 | Status |
 |---|---|---|---|

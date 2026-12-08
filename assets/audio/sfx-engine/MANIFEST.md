@@ -1,6 +1,6 @@
 # sfx-engine
 
-The car's engine sound (docs/game/features/engine-sound.md, docs/workflow/AUDIO-PIPELINE.md):
+The car's engine sound (docs/game/features/engine-sound.md, docs/old/workflow/AUDIO-PIPELINE.md):
 our own synthesized four-cylinder, as loops at six rev points, each on and off throttle,
 crossfaded in the game by `Drift/EngineSound` from the fake engine's rpm and load.
 

@@ -4,7 +4,7 @@
 
 ## Goal
 
-The user, 2026-11-12: *"yes add cmdr and add a ton of useful debug commands"*. The kit's admin console (docs/workflow/CODING.md "Foundation kit"): Cmdr, vendored, with commands for driving and testing this game, so a tester or an agent gets to any place, time of day or state in one line instead of a drive or a bridge call.
+The user, 2026-11-12: *"yes add cmdr and add a ton of useful debug commands"*. The kit's admin console (docs/old/workflow/CODING.md "Foundation kit"): Cmdr, vendored, with commands for driving and testing this game, so a tester or an agent gets to any place, time of day or state in one line instead of a drive or a bridge call.
 
 ## How it plays
 

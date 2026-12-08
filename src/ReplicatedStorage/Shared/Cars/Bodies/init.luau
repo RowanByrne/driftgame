@@ -4,7 +4,7 @@
 --
 -- WHY THESE EXIST. The body the game drew until now is the AE86, which came off the
 -- Toolbox and is a real manufacturer's car we are not allowed to publish
--- (`assets/car-ae86/MANIFEST.md`, docs/workflow/PLATFORM-RISKS.md). Pulling three more
+-- (`assets/car-ae86/MANIFEST.md`, docs/old/workflow/PLATFORM-RISKS.md). Pulling three more
 -- the same way, one per archetype, multiplies that risk by four. These are boxes and
 -- wedges instead: safe, in git as text, parametric, and replaceable the day someone
 -- models properly.

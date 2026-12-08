@@ -1,6 +1,6 @@
 # Feature: Road surface
 
-**Status:** the tarmac approved (T-268, the user: "road surface looking great"); the gravel's texture waiting on the user (T-270). **Owner task:** `agent/gravel-texture` (`docs/CLAIMS.md`).
+**Status:** the tarmac approved (T-268, the user: "road surface looking great"); the gravel's texture waiting on the user (T-270). **Owner task:** `agent/gravel-texture` (`docs/old/CLAIMS.md`).
 
 ## Goal
 

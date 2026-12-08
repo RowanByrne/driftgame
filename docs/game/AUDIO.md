@@ -1,6 +1,6 @@
 # Audio
 
-How this game sounds, and every sound in it. The direction is the user's, set in Production before the first sounds are made (docs/workflow/WORKFLOW.md). Every sound is checked against it, and every generation prompt is built from it (docs/workflow/AUDIO-PIPELINE.md). Replace each prompt with the answer.
+How this game sounds, and every sound in it. The direction is the user's, set in Production before the first sounds are made (docs/old/workflow/WORKFLOW.md). Every sound is checked against it, and every generation prompt is built from it (docs/old/workflow/AUDIO-PIPELINE.md). Replace each prompt with the answer.
 
 ## Direction
 

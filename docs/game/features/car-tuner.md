@@ -8,7 +8,7 @@ is the right shape are the user's, and so is every number anybody saves with it.
 
 It is a **dev tool**, in the same family as the debug readout (`F3`) and the trajectory
 line (`F6`): off by default, Studio-grade, and none of it is the garage screen this game
-will one day have (`UI-INVENTORY.md`, `docs/workflow/UI.md`).
+will one day have (`UI-INVENTORY.md`, `docs/old/workflow/UI.md`).
 
 ## Goal
 

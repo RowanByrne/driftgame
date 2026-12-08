@@ -1,6 +1,6 @@
 --[[
 SimulatorSweep.luau: one step of the viewport sweep through Studio's device simulator
-(docs/workflow/TESTING.md "Checking UI").
+(docs/old/workflow/TESTING.md "Checking UI").
 
 The simulator and the measurement live in different datamodels, so the sweep is a loop the agent runs:
   1. action = "plan"  -> which simulator device matches each CONFIG.matrix row (run once)

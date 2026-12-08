@@ -1,5 +1,5 @@
 --[[
-MeasureUI.luau: the per-viewport measurement checks (docs/workflow/TESTING.md "Checking UI").
+MeasureUI.luau: the per-viewport measurement checks (docs/old/workflow/TESTING.md "Checking UI").
 
 Run with execute_luau in the CLIENT datamodel during a playtest, once per viewport (SimulatorSweep.luau
 sets the device between runs). Edit CONFIG, then send the whole file as the execute_luau code.

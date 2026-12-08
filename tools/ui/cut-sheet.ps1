@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Cuts a generated grid sheet (2x2, 3x2 ...) into one PNG per item, losslessly (docs/workflow/ART-PIPELINE.md "Images").
+  Cuts a generated grid sheet (2x2, 3x2 ...) into one PNG per item, losslessly (docs/old/workflow/ART-PIPELINE.md "Images").
 
 .DESCRIPTION
   Finds the fully transparent lines (every pixel alpha < -AlphaThreshold) nearest each nominal grid

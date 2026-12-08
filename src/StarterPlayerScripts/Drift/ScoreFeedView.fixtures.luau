@@ -1,6 +1,6 @@
 --!strict
 -- SAMPLE DATA, not game state: feed entries for `ScoreFeedView`, for previewing and measuring
--- the score feed without driving to each event (docs/workflow/UI.md "Each screen is a view").
+-- the score feed without driving to each event (docs/old/workflow/UI.md "Each screen is a view").
 -- Entries have the engine's shape (features/score-events.md "The shared interface"):
 -- `{ id, kind, label, points, state = "live" | "banked" | "void", rung }`, `points` the
 -- event's total so far, the rung already in it.

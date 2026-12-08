@@ -1,6 +1,6 @@
 --!strict
 --[[
-LayoutDrag: Studio-only layout drag mode for programmer-art screens (docs/workflow/UI.md "Programmer art").
+LayoutDrag: Studio-only layout drag mode for programmer-art screens (docs/old/workflow/UI.md "Programmer art").
 
 The user drags whole widgets (a card, an action button, a counter) to try placements, or at
 the cluster level whole clusters (a strip of cards, the action buttons). Never single sub-elements.
@@ -14,7 +14,7 @@ Dragging never edits layout code: offsets ride on top of the view's own layout, 
 back, and export prints each piece's distance from its nearest screen corner, to copy into the layout
 constants and the screen's entry in docs/game/UI-INVENTORY.md.
 
-A game copies this file unchanged to src/StarterPlayerScripts/UI/Dev/LayoutDrag.luau (docs/workflow/CODING.md
+A game copies this file unchanged to src/StarterPlayerScripts/UI/Dev/LayoutDrag.luau (docs/old/workflow/CODING.md
 "The kit's fixed names"); the template's tools/ui/LayoutDrag.luau is the master.
 
 Snapping (on by default; hold Alt while dragging to bypass it once): an edge or centre lines up with

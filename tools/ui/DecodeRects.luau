@@ -1,5 +1,5 @@
 --[[
-DecodeRects.luau: measures what Roblox actually decoded for uploaded images (docs/workflow/ART-PIPELINE.md "Images", step 5).
+DecodeRects.luau: measures what Roblox actually decoded for uploaded images (docs/old/workflow/ART-PIPELINE.md "Images", step 5).
 
 Run with execute_luau in the EDIT datamodel after upload_image. Roblox rescales uploads to about 1024 px
 on the long side, so ImageRectOffset / ImageRectSize and the aspect used by the 20% rule must come from

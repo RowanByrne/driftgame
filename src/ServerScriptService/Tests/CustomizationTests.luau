@@ -1,6 +1,6 @@
 --!nonstrict
 -- CustomizationTests: the parts catalog and fitting parts to a car, T-101
--- (docs/game/features/car-customization.md "Testing", docs/workflow/TESTING.md).
+-- (docs/game/features/car-customization.md "Testing", docs/old/workflow/TESTING.md).
 --
 -- Run it from the server debug bridge:
 --   game.ServerStorage.DebugBridge:Invoke("DebugCustomizationTests", "run")

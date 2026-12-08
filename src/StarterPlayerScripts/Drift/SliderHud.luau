@@ -8,7 +8,7 @@
 -- not a widget -- nothing here is ever touched, and nothing here reads an input. The
 -- gesture (Drift/DragControl) tells it what to draw, once a frame.
 --
--- Programmer art, until the UI phase (docs/workflow/UI.md, docs/game/UI-INVENTORY.md).
+-- Programmer art, until the UI phase (docs/old/workflow/UI.md, docs/game/UI-INVENTORY.md).
 -- The two numbers below are art, not tuning, so they are not in Config.Drift: the knob's
 -- size is a thumb, and the ease is the reference's own slider speed.
 

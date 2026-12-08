@@ -1,6 +1,6 @@
 --!nonstrict
 -- CollisionTests: is the world solid?
--- (docs/game/features/drift-model.md "Testing", docs/workflow/TESTING.md, T-018).
+-- (docs/game/features/drift-model.md "Testing", docs/old/workflow/TESTING.md, T-018).
 --
 -- Run it from the server debug bridge:
 --   game.ServerStorage.DebugBridge:Invoke("DebugCollisionTests", "run")

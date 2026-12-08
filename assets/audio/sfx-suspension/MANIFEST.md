@@ -1,7 +1,7 @@
 # sfx-suspension
 
 The car's suspension sounds (docs/game/features/car-fx.md "Suspension sounds", T-223,
-docs/workflow/AUDIO-PIPELINE.md): a short clunk when a wheel's strut knocks on a bump or catches
+docs/old/workflow/AUDIO-PIPELINE.md): a short clunk when a wheel's strut knocks on a bump or catches
 after a drop, and one heavier thud-clunk when the car lands from a jump.
 
 **All candidates are Creator Store audio, used by id:** free in any experience, nothing uploaded,

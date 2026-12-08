@@ -1,6 +1,6 @@
 --!nonstrict
 -- GarageMenuView: the garage's menus, in programmer art (docs/game/features/car-customization.md
--- "UI", docs/workflow/UI.md "Programmer art"; T-103).
+-- "UI", docs/old/workflow/UI.md "Programmer art"; T-103).
 --
 -- A VIEW: it builds the screen and draws it from a plain table (`setData`), and its buttons
 -- only fire `ActionRequested`. It never touches a remote, a service or the car; the

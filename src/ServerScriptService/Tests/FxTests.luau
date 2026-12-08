@@ -1,6 +1,6 @@
 --!nonstrict
 -- FxTests: the car's wheel effects, measured rather than looked at
--- (docs/game/features/car-fx.md "Testing", docs/workflow/TESTING.md, T-062).
+-- (docs/game/features/car-fx.md "Testing", docs/old/workflow/TESTING.md, T-062).
 --
 -- Run it from the server debug bridge:
 --   game.ServerStorage.DebugBridge:Invoke("DebugFxTests", "run")

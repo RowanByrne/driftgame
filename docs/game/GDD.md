@@ -1,6 +1,6 @@
 # Game design
 
-The map of the game's design: how the parts fit together. Keep it short. Each feature's detail lives in its own spec in `features/`, linked from here, and exact numbers live in the config modules (CODING.md). Started in the Core loop phase and kept current after that (docs/workflow/WORKFLOW.md). Replace each prompt with the answer.
+The map of the game's design: how the parts fit together. Keep it short. Each feature's detail lives in its own spec in `features/`, linked from here, and exact numbers live in the config modules (CODING.md). Started in the Core loop phase and kept current after that (docs/old/workflow/WORKFLOW.md). Replace each prompt with the answer.
 
 ## Overview
 

@@ -42,7 +42,7 @@ Everything that exists only on the Creator Dashboard, written down so nobody has
 | Audience (who can play) | | |
 | Voice chat and camera | | |
 | Allow HTTP requests | | |
-| Studio access to API services | | Tests stay in memory mode either way (docs/workflow/LAUNCH.md "Player data") |
+| Studio access to API services | | Tests stay in memory mode either way (docs/old/workflow/LAUNCH.md "Player data") |
 | Genre and subgenre | | |
 
 ## Multiplayer
@@ -65,7 +65,7 @@ Everything that exists only on the Creator Dashboard, written down so nobody has
 
 ## Platform risks
 
-> This game's position on each area in docs/workflow/PLATFORM-RISKS.md, and when it was last checked against Roblox's current rules. Grey areas name the decision in `docs/game/DECISIONS.md`.
+> This game's position on each area in docs/old/workflow/PLATFORM-RISKS.md, and when it was last checked against Roblox's current rules. Grey areas name the decision in `docs/game/DECISIONS.md`.
 
 | Area | Our position | Last checked |
 |---|---|---|
@@ -87,7 +87,7 @@ Everything that exists only on the Creator Dashboard, written down so nobody has
 
 ## Configs
 
-> Every Roblox config key the game reads (docs/workflow/CONFIGS.md): its default in code, its live value, and when it last changed. The full history of changes is on the Configs page's History.
+> Every Roblox config key the game reads (docs/old/workflow/CONFIGS.md): its default in code, its live value, and when it last changed. The full history of changes is on the Configs page's History.
 
 | Key | Type | Default in code | Live value | Controls | Applies | Changed |
 |---|---|---|---|---|---|---|
@@ -95,7 +95,7 @@ Everything that exists only on the Creator Dashboard, written down so nobody has
 
 ## Custom dashboards
 
-> The analytics dashboards made for this game (docs/workflow/DASHBOARDS.md "Custom dashboards").
+> The analytics dashboards made for this game (docs/old/workflow/DASHBOARDS.md "Custom dashboards").
 
 | Dashboard | What it shows | Pinned |
 |---|---|---|
@@ -103,7 +103,7 @@ Everything that exists only on the Creator Dashboard, written down so nobody has
 
 ## Alerts
 
-> The alerts set up for this game (docs/workflow/DASHBOARDS.md "Alerts").
+> The alerts set up for this game (docs/old/workflow/DASHBOARDS.md "Alerts").
 
 | Alert | Trigger | Sends to |
 |---|---|---|
@@ -111,4 +111,4 @@ Everything that exists only on the Creator Dashboard, written down so nobody has
 
 ## Asset permissions
 
-> The last permissions check of every asset the game uses (docs/workflow/ART-PIPELINE.md "Ownership and permissions"): when, how many passed, and any grants that were needed.
+> The last permissions check of every asset the game uses (docs/old/workflow/ART-PIPELINE.md "Ownership and permissions"): when, how many passed, and any grants that were needed.

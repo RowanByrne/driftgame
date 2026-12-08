@@ -1,6 +1,6 @@
 # Pitch
 
-What we're making and why it can win on Roblox: the Pitch phase's output (docs/workflow/WORKFLOW.md).
+What we're making and why it can win on Roblox: the Pitch phase's output (docs/old/workflow/WORKFLOW.md).
 
 **Status:** Draft. When the user approves it, write "Approved YYYY-MM-DD" here and add a line to `DECISIONS.md`.
 
@@ -77,4 +77,4 @@ Everything else, including whatever the meta progression turns out to be, goes i
 - **No meta decided.** The hook is a feeling, not a progression. Retention past day 1 is unproven until that's chosen; the risk is building content before the direction is picked.
 - **Terrain fidelity vs. the low-poly look.** Ramps and berms need enough geometric resolution for the drift model to behave; the look must not win that argument (`ART-DIRECTION.md`).
 - **Platform risk — copyright.** Real manufacturers' cars, names, badges and logos are off limits. Every car is an original design. Likewise the comparison game's name stays in these docs, never in the game or on the store page.
-- **Platform risk — audience.** All-ages means a Minimal or Mild maturity label: no paid random rewards, no free-form text or social-hangout features that would push the rating up (`docs/workflow/PLATFORM-RISKS.md`).
+- **Platform risk — audience.** All-ages means a Minimal or Mild maturity label: no paid random rewards, no free-form text or social-hangout features that would push the rating up (`docs/old/workflow/PLATFORM-RISKS.md`).

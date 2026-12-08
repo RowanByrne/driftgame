@@ -14,7 +14,7 @@
 -- merges it in.
 --
 -- Keyboard and gamepad feed the SAME single axis through the Input Action System
--- (docs/workflow/CODING.md "Conventions"): InputContext > InputAction > InputBinding under
+-- (docs/old/workflow/CODING.md "Conventions"): InputContext > InputAction > InputBinding under
 -- the player's PlayerScripts. A key is always at the end of its travel, so it is worth
 -- `KeySensitivity` of a full finger; a stick is analogue and is scaled the same way.
 --
@@ -438,7 +438,7 @@ function CarInputController:DebugPan(dxPx: number?, dyPx: number?, held: boolean
 end
 
 -- Studio only: pretend an input is held, so an agent playtest can drive a measured line
--- without touching the keyboard (docs/workflow/TESTING.md). There is no throttle argument:
+-- without touching the keyboard (docs/old/workflow/TESTING.md). There is no throttle argument:
 -- the throttle is not an input and the model eases it in itself.
 function CarInputController:DebugSetInput(steer: number?, handbrake: boolean?)
 	self._override = {

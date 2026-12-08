@@ -1,7 +1,7 @@
 --!nonstrict
 -- Fx: every number the car's wheel effects and its sounds are made of, and none of them
 -- in the logic (docs/game/features/car-fx.md "Rules and numbers",
--- docs/workflow/CODING.md "Foundation kit").
+-- docs/old/workflow/CODING.md "Foundation kit").
 --
 -- THE VALUES ARE THE REFERENCE GAME'S, CONVERTED, and they are a starting point to be
 -- driven and tuned -- not measurements. Where the reference's unit is metres the

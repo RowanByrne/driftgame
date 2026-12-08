@@ -1,6 +1,6 @@
 # Onboarding
 
-The user's answers from Rocco's onboarding, in their own words. An agent turns them into the docs (docs/workflow/SETUP.md). Rocco's "Add game details" adds more, and they can be edited here.
+The user's answers from Rocco's onboarding, in their own words. An agent turns them into the docs (docs/old/workflow/SETUP.md). Rocco's "Add game details" adds more, and they can be edited here.
 
 - **Flow:** A new game
 - **Started:** 2026-11-03

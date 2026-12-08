@@ -2,7 +2,7 @@
 
 The painted sprite sheets every drift particle is drawn from: the smoke billows, the grass bits and the clods (`docs/game/features/tyre-particles.md`). Candidates live in `..\art\generated\particles\` (outside git): each fitted to its exact flipbook grid in `fit\`, and previews in `preview\`.
 
-Image tool: `tools\imagegen.ps1` (Codex built-in image generation, through the Codex app's CLI). The tool's model version is not reported; not checked against OpenAI's newest image release this round. Every candidate came back 1254 x 1254 with a real alpha channel.
+Image tool: `docs/old/tools\imagegen.ps1` (Codex built-in image generation, through the Codex app's CLI). The tool's model version is not reported; not checked against OpenAI's newest image release this round. Every candidate came back 1254 x 1254 with a real alpha channel.
 
 ## Fitting a sheet to its grid
 
