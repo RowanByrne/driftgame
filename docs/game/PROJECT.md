@@ -16,6 +16,7 @@ This game's details, loaded into every agent session: keep it short, and put des
 | Lanes | 8 (lane1 to lane8) |
 | Lync port base | `34870` |
 | Game code review | Lane first |
+| Template | 1.2.0 |
 
 ## Places
 
