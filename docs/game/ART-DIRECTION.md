@@ -78,6 +78,44 @@ Set in the UI phase's style step (UI.md).
 **Rules of the look:**
 Settings uses native rounded surfaces, a fine rim and quiet interiors. Text and targets stay native. Scene fog is a client-only BlurEffect over the entire 3D scene; it is not localized pane refraction. Other game HUD is put away while the modal is active. No animations are needed for this first page; all transitions are instant and interruptible. Accent-filled selections use dark text for contrast. These tokens currently apply only to settings.
 
+**The look, as settled with the user in Rocco's UI Lab.** Whoever makes UI for this game, in the Lab or not, goes by it, and may change it here.
+
+<!-- ui-lab:look -->
+Picked 2026-12-08 from three concept sheets ("Hi-fi deck"). 80s/90s Japanese home hi-fi and cassette players.
+
+### The look
+
+- Colours:
+  - Bone grey #E8E3D8 (page, light backings) · Silver grey #C9C3B8 (panels) · Warm grey #ADA79D (inactive tabs, disabled keys)
+  - Charcoal #3A3A39 (secondary keys, secondary text) · Deep grey #232221 (outlines, main text)
+  - Orange #F07A18 (main action, play) · Red #D1383C (stop, cancel, alerts) · Yellow #F6C64A (highlight, selected row, meter fill)
+  - Teal #2FA7A1 (sub accent) · LCD green #8FA98F (LCD background) · LCD dark #2E4438 (LCD digits) · Key cream #F4F1E6 (selected tab, text on dark keys)
+- Panels: silver-grey plastic, soft top-to-bottom shade, thick deep-grey outline (3 px), rounded corners (about 10 px).
+- Every panel has a title bar in bold capitals with a thin orange / yellow / teal stripe under it.
+- Buttons: chunky raised rubber keys with a lighter top rim. Orange = main action, charcoal = normal, red = stop/cancel.
+  Pressed sinks in and goes darker; disabled is warm grey with faded glyph.
+- Readouts sit in recessed LCD windows: green background, dark segmented-style digits.
+- Meters are separate segments in a dark track (yellow for progress, bright green for levels).
+- Toggle: cream pill with thick outline, green knob when on. Slider: dark track, yellow fill, silver key-shaped knob.
+- Small indicator lamps (lit orange / dark grey) beside short capital labels, like PLAY / REC / DUB.
+- Type: rounded technical sans. Titles and headings bold capitals; body regular, sentence case; numbers bold, monospaced.
+  Sizes: title 56-72, heading 32-40, body 18-24, numbers 32-40.
+- Icons: bold filled transport-key symbols (play, pause, stop, skip, eject), deep grey on cream or light on coloured keys.
+- Mood: friendly, tactile, nostalgic.
+
+### They like
+
+- 80s/90s Japanese tech as the vibe (the game is a mountain-pass drift game).
+
+### They don't like
+
+### Rules for every screen
+
+- Text on orange or yellow is deep grey; text on charcoal or red is key cream (orange is too light for light text).
+- Small labels inside an LCD are deep grey; LCD dark is only for big digits (24 px and up).
+- Painted keys share two pictures: a wide key (about 5:2) and a square key; keep those proportions everywhere.
+<!-- /ui-lab:look -->
+
 ## Do and don't
 
 | Do | Don't |
