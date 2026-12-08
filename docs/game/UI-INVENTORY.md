@@ -172,6 +172,26 @@ The coverage is a menu's, with nothing to drive behind it; the HUD targets do no
 |---|---|---|---|---|---|
 | | | | | | |
 
+**The components, as listed in Rocco's UI Lab,** and kept current there. Whoever makes UI for this game goes by this list, and may change it here.
+
+<!-- ui-lab:components -->
+| Component | Variants | Sizes and smallest touch target | States | Status |
+|---|---|---|---|---|
+| TextStyles | Title, Heading, Body, Numbers | Title 56, Heading 28-40, Body 18, Numbers 28-40 px | — | drawn |
+| Button | Primary (orange), Secondary (charcoal), Danger (red); labelled wide key or icon-only square key | Wide 140 x 56 (5:2), square 64 x 56; smallest 44 x 44 | Ready, Pressed, Disabled | drawn |
+| Panel | Module panel with title bar and stripe | Any size; title bar 48 px | — | drawn |
+| Popup | Dialog window with title, close key and actions | About 260-480 wide; close key 44 x 44 | Open | drawn |
+| Tabs | Row of tabs | 106 x 52 each; 48 high minimum | Selected, Default, Pressed | drawn |
+| ListRow | Setting row: label left, value right | Full width x 52 | Default, Selected | drawn |
+| LcdReadout | One or two labelled values in an LCD window | 260 x 96 | — | drawn |
+| CurrencyCounter | Coin and LCD digits | 240 x 64 | — | drawn |
+| SegmentMeter | Progress (yellow), Level (green) | Track 300 x 24, 12 segments | Filling, Full | drawn |
+| Toggle | On/off switch | 104 x 48 | On, Off | drawn |
+| Slider | 0-100 with ticks | Track 220 wide; knob target 44 x 44 | Default | drawn |
+| StatusLamp | Lamp and short label | Lamp 24 x 12 | Lit, Off | drawn |
+| Icons | Play, Pause, Stop, Previous, Next, Eject, Menu, Coin | 24-40 px, inside a 44 px target when tappable | — | drawn |
+<!-- /ui-lab:components -->
+
 ## Art slots
 
 > Each piece that gets art: its size and aspect in each layout, measured on the approved programmer art, and its layers, back to front (UI.md "Layers for animation"). The art is made to these numbers. Coverage targets and measured coverage go under "HUD by state".
