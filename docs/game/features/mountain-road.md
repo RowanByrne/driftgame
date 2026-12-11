@@ -264,8 +264,9 @@ then held the car:
 - **The car's middle decides which side of a rail it is on,** and every point of it is held by
   that face. A point past it, however far, is pushed back out to the car's side.
 - **A rail stands beside the car until the car's wheels clear its top**, not its box.
-- **Each end of a run is a round cap** 2 studs across, met by the car's whole box, as a grove's
-  trunks are. Where one run carries straight on from another there is no cap.
+- **The corners of each run's ends are met by the car's whole box**, as a grove's trunks are,
+  so an end cannot slip between the outline points. Where one run carries straight on from
+  another there is no end.
 - **A hard hit bounces and costs speed:** past 25 studs/s into a wall (`WallBounceFrom`, the
   bumper grind's own line between a meeting and a crash), 0.3 of the rest comes back out of it
   (`WallBounce`). The wall's scrub now takes the body's vertical speed too, as it always took the
