@@ -602,6 +602,17 @@ function Model.step(s: State, input: Input, dt: number, world: World): State
 			-- for ever, and the scrub was the whole of what held it. The wall is still a
 			-- wall -- `vel -= n * into` is untouched, so the car is still stopped at the
 			-- surface -- it simply stops being charged a crash a step for leaning on it.
+			--
+			-- AND A HARD HIT BOUNCES (DR-10): past `WallBounceFrom` into the wall, `WallBounce` of
+			-- the rest comes back out of it, so a crash throws the car off what it hit rather
+			-- than parking it against it with its nose still pushing in. A meeting gentler than
+			-- that -- a graze, a tail laid on a rail to grind it -- slides along as it always did.
+			--
+			-- THE SCRUB TAKES THE BODY'S OWN VERTICAL SPEED TOO (DR-10). In the air that is
+			-- `vel.Y`, which the scrub always had; on the ground it is the springs' `heave`,
+			-- which it missed. A car crossing a banked bend climbs the bank at up to 16 studs/s,
+			-- and a hit stops the crossing but did not stop the body: measured, it went on up
+			-- 5.7 studs off its ride height after the hardest hits, a leap clean over the rail.
 			local into = vel:Dot(n)
 			if metKind == nil or -into > metInto then
 				metKind, metPoints, metInto, metNormal = hitKind or "other", hitPoints or 0, math.max(-into, 0), n
@@ -610,7 +621,10 @@ function Model.step(s: State, input: Input, dt: number, world: World): State
 				local speed = vel.Magnitude
 				vel -= n * into -- slide along it instead of stopping dead
 				if speed > EPS and not s.pinned then
-					vel *= lerp(1, C.WallScrub, clamp(-into / speed, 0, 1))
+					local keep = lerp(1, C.WallScrub, clamp(-into / speed, 0, 1))
+					vel *= keep
+					s.heave *= keep
+					vel += n * (C.WallBounce * math.max(-into - C.WallBounceFrom, 0))
 				end
 			end
 

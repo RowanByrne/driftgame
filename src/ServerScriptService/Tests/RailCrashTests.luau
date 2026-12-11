@@ -169,8 +169,8 @@ local function driveOff(env, st, sHint: number)
 end
 
 -- One drive: from (s0, d0) travelling along `velYaw` at `v`, the nose at `noseYaw`, the finger
--- turning the car `rate` rad/s (+ is into the rail) for `seconds`; then, with `away`, the
--- autopilot for `AWAY_SECONDS`.
+-- turning the car `rate` rad/s (+ is into the rail) for `seconds`; then, with `away`, driven
+-- off (`driveOff`) for `AWAY_SECONDS`.
 local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw: number, v: number, rate: number, seconds: number, away: boolean)
 	local sp, D, Model = env.sp, env.D, env.Model
 	local side = rail.side
@@ -248,6 +248,9 @@ local function sweepGrid(env, grid, families: { [string]: boolean })
 	local half, D = env.half, env.D
 	local bw = D.BodyWidth * 0.5
 	local out = { runs = 0, inRail = 0, stuck = 0, worst = -math.huge, endIn = -math.huge, lift = 0, rows = {}, hits = {} }
+	-- yields a few times a second of work, not once a drive: an unfocused Studio can resume a
+	-- wait as seldom as a couple of times a second
+	local lastYield = os.clock()
 	local function record(label: string, r)
 		out.runs += 1
 		out.worst = math.max(out.worst, r.worst)
@@ -266,7 +269,10 @@ local function sweepGrid(env, grid, families: { [string]: boolean })
 			table.insert(out.rows, string.format("%s: in %s, end in %s (%d steps), %d wall steps%s",
 				label, fmt(r.worst), fmt(r.endIn), r.inSteps, r.walls, if r.progress then string.format("; away: %s studs on, d %s, %s studs/s%s", fmt(r.progress, 0), fmt(r.endD, 1), fmt(r.endSpeed, 0), if r.stuck then ", STUCK" else "") else ""))
 		end
-		task.wait()
+		if os.clock() - lastYield > 0.2 then
+			task.wait()
+			lastYield = os.clock()
+		end
 	end
 	for ri, rail in env.rails do
 		local side = rail.side
