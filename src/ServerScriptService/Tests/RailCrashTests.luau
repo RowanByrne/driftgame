@@ -156,12 +156,21 @@ local function inRail(env, st, rail, sHint: number): (number, number)
 end
 
 -- A player driving off after the crash: the nose turned toward the middle of the road 30 studs
--- on, as hard as the finger allows while it is far off, and the car driven there. (RunTests'
+-- on, as hard as the finger allows while it is far off, and the car driven there; or, from
+-- behind the rail, on along behind it, as a player would (there is no reverse). (RunTests'
 -- autopilot steers by the travel and gently at a crawl: it is for driving, not for getting a
 -- car stopped facing the rail going again.)
-local function driveOff(env, st, sHint: number)
+local function driveOff(env, st, sHint: number, rail)
 	local sp = env.sp
-	local tx, tz = sp:planAt(math.min(sHint + 30, sp.length))
+	local _, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
+	local across = 0
+	if dc and dc * rail.side > env.half + env.T.KRailThickness * 0.5 then
+		across = dc
+	end
+	local sAim = math.min(sHint + 30, sp.length)
+	local cx, cz = sp:planAt(sAim)
+	local yawAim = sp:yawAt(sAim)
+	local tx, tz = cx + across * math.cos(yawAim), cz - across * math.sin(yawAim)
 	local nose = dir(st.yaw)
 	local dx, dz = tx - st.position.X, tz - st.position.Z
 	local len = math.sqrt(dx * dx + dz * dz)
@@ -240,7 +249,7 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 	if away then
 		local sStart = sHint
 		for i = 1, math.floor(AWAY_SECONDS / dt) do
-			Model.step(st, driveOff(env, st, sHint), dt, world)
+			Model.step(st, driveOff(env, st, sHint, rail), dt, world)
 			observe(steps + i)
 		end
 		local _, dEnd = sp:projectFrom(st.position.X, st.position.Z, sHint)

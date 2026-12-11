@@ -611,8 +611,9 @@ function Model.step(s: State, input: Input, dt: number, world: World): State
 			-- THE SCRUB TAKES THE BODY'S OWN VERTICAL SPEED TOO (DR-10). In the air that is
 			-- `vel.Y`, which the scrub always had; on the ground it is the springs' `heave`,
 			-- which it missed. A car crossing a banked bend climbs the bank at up to 16 studs/s,
-			-- and a hit stops the crossing but did not stop the body: measured, it went on up
-			-- 5.7 studs off its ride height after the hardest hits, a leap clean over the rail.
+			-- and a hit stops the crossing but did not stop the body: measured, a 140 studs/s
+			-- hit at 60 degrees on a 6-degree bank threw it 3 studs up off its ride height in
+			-- a third of a second, its box clear over the rail it had hit.
 			local into = vel:Dot(n)
 			if metKind == nil or -into > metInto then
 				metKind, metPoints, metInto, metNormal = hitKind or "other", hitPoints or 0, math.max(-into, 0), n

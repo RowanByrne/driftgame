@@ -323,8 +323,9 @@ in (measured: 141 studs/s square on, 0 a quarter second later).
 
 **The scrub takes the body's vertical speed too.** In the air that is `vel.Y`, which the scrub
 always had; on the ground it is the springs' `heave`, which it missed. A car crossing a banked bend
-climbs the bank at up to 16 studs/s, and a hit used to stop the crossing but not the body: it went
-on up as much as 5.7 studs off its ride height, over the barrier it had hit.
+climbs the bank at up to 16 studs/s, and a hit used to stop the crossing but not the body: a 140
+studs/s hit at 60° on a 6° bank threw it 3 studs up off its ride height in a third of a second, its
+box clear over the barrier it had hit.
 
 ### The car
 

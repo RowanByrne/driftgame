@@ -249,9 +249,10 @@ then held the car:
 
 - **A hit on a banked bend threw the body up.** Crossing the bank toward a rail on its high side,
   the car climbs at up to 16 studs/s; the hit stopped the crossing but not the body, which flew on
-  up on its springs, up to 5.7 studs off its ride height. The rail stood for the car only while
-  its *box* (the middle of the body) was below the rail's top, so a fifth of a second after the
-  hit the rail stopped existing for it, wheels still below its top, and the nose drove on in.
+  up on its springs (140 studs/s at 60° on a 6° bank: 3 studs up in a third of a second). The
+  rail stood for the car only while its *box* (the middle of the body) was below the rail's top,
+  so a fifth of a second after the hit the rail stopped existing for it, wheels still below its
+  top, and the nose drove on in.
 - **A run's end slipped between the outline points.** The car meets walls with six points (its
   corners and side middles); a rail is 2 studs thick, so driven at along the road its end passed
   between the two front corners.
