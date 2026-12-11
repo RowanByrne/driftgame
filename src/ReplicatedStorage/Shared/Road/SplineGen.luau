@@ -40,6 +40,7 @@
 -- the range's way on is down it, and the edges' sides are read against it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Spline = require(script.Parent.Spline)
@@ -741,6 +742,11 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 		stretch.left = WIDTH_STRETCH[1] + (WIDTH_STRETCH[2] - WIDTH_STRETCH[1]) * span
 	end
 	local aim = if sec.th then R.Width else stretch.aim
+	-- (in Studio, `workspace.__road_width_varies = false`: every road made from then on is the
+	-- normal width throughout, to compare with, and for the tests' before-and-after)
+	if RunService:IsStudio() and workspace:GetAttribute("__road_width_varies") == false then
+		aim = R.Width
+	end
 	local w0 = self.spline:widthAt(self.spline.length)
 	local ramp = math.abs(aim - w0) / R.WidthRate
 	if ramp < 1e-6 then
