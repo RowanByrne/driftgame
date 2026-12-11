@@ -38,6 +38,16 @@ return {
 	-- --------------------------------------------------------------- held fixed
 	-- Set once, not blended.
 	Fixed = {
+		-- WHICH LIGHTING ROBLOX DRAWS WITH, set here so it never depends on the place file (DR-11).
+		-- A place made bare has Roblox's class defaults, `Soft` without `PrioritizeLightingQuality`:
+		-- VOXEL lighting, where a SpotLight is drawn into a 4-stud grid that is updated over several
+		-- frames. A fast car then drives into its own headlights' old beam, and a voxel light lights
+		-- every face in its cells, so the whole car glared white and the road round it went pale
+		-- (the user's shot at piece 265). `Realistic` draws each light per pixel, where the beam
+		-- is only ever ahead of the nose; prioritising lighting quality keeps that as the graphics
+		-- quality drops (view distance goes first instead).
+		LightingStyle = Enum.LightingStyle.Realistic,
+		PrioritizeLightingQuality = true,
 		GlobalShadows = true, -- the long shadows of sunset
 		EnvironmentDiffuseScale = 1, -- light from the sky itself, which changes with it
 		EnvironmentSpecularScale = 1,
