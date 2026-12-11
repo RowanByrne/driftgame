@@ -190,22 +190,24 @@ end
 -- widest runoff and a margin (T-140), or not over live road at all.
 -- `reach`: how far from the centre line a position may be and still be on the road; past the
 -- widest runoff unless said (a car put back from the mountain asks further, T-258).
-function SplineSequence.locate(self: Sequence, position: Vector3, reach: number?): (number?, number, number)
-	reach = reach or Config.Road.Width * 0.5 + Config.Spline.Terrain.RunoffMax + 30
+-- The fourth answer is the tarmac's half width there (DR-8: it eases along the road).
+function SplineSequence.locate(self: Sequence, position: Vector3, reach: number?): (number?, number, number, number)
+	local half0 = Config.Road.Width * 0.5
+	reach = reach or Config.Road.WidthWide * 0.5 + Config.Spline.Terrain.RunoffMax + 30
 	local s, d = self.spline:project(position.X, position.Z, reach)
 	if not s or not d then
-		return nil, 0, math.huge
+		return nil, 0, math.huge, half0
 	end
 	local piece = self:pieceAtS(s)
 	if not piece then
-		return nil, 0, math.huge
+		return nil, 0, math.huge, half0
 	end
-	return piece.n, (s - piece.s0) / math.max(piece.length, 1e-6), math.abs(d)
+	return piece.n, (s - piece.s0) / math.max(piece.length, 1e-6), math.abs(d), self.spline:halfAt(s)
 end
 
 -- The same flags the old piece road's `Road/Generator.progress` handed back.
 function SplineSequence.progress(self: Sequence, position: Vector3)
-	local n, t, lateral = self:locate(position)
+	local n, t, lateral, half = self:locate(position)
 	if not n then
 		return nil
 	end
@@ -217,7 +219,7 @@ function SplineSequence.progress(self: Sequence, position: Vector3)
 		n = n,
 		t = t,
 		lateral = lateral,
-		onRoad = lateral <= Config.Road.Width * 0.5,
+		onRoad = lateral <= half,
 		forwardOnNewRoad = forward,
 		backwards = n < self.furthestN - 1,
 		furthestN = self.furthestN,

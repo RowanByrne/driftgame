@@ -105,11 +105,27 @@ local function columns(): (number, number, number, number, number, number)
 end
 
 -- A tarmac vertex's UV, `d` studs across from the centre line (-half to half), `s` along.
-function RoadTexture.uv(s: number, d: number, base: number): Vector2
+-- `half`: the tarmac's half width there (DR-8: it eases along the road), `Config.Road.Width`'s
+-- when not said. The image is painted for the normal width. ON ANY OTHER, THE EDGES KEEP
+-- THEIR SIZE: the outer half of each side (`d` from half / 2 out to the edge, the outermost
+-- of the mesh's four strips) is mapped stud for stud from the edge, so the edge lines and the
+-- dusty edge are as wide as ever; only the middle half, plain tarmac, stretches or squeezes.
+function RoadTexture.uv(s: number, d: number, base: number, half: number?): Vector2
 	local T = Config.Spline.Tarmac
-	local half = Config.Road.Width * 0.5
+	local h0 = Config.Road.Width * 0.5
+	local h = half or h0
+	local a = math.clamp(math.abs(d), 0, h)
+	if h ~= h0 then
+		local e = h - a -- studs in from the edge
+		local zone = h * 0.5
+		if e > zone then
+			e = zone + (e - zone) * (h0 - zone) / zone
+		end
+		a = math.clamp(h0 - e, 0, h0)
+	end
+	local dd = if d < 0 then -a else a
 	local P, inner = columns()
-	local u = (P + math.clamp((d + half) / (2 * half), 0, 1) * inner) / T.Width
+	local u = (P + math.clamp((dd + h0) / (2 * h0), 0, 1) * inner) / T.Width
 	return Vector2.new(u, (s - base) / RoadTexture.period())
 end
 
@@ -294,10 +310,8 @@ function RoadTexture.patches(spline: any, s0: number, s1: number): { RoadPatch }
 		return out
 	end
 	local cell = T.PatchCell
-	local half = R.Width * 0.5
 	local margin = T.PatchRagged + T.PatchSoft
-	-- inside the edge lines, and clear of the double yellow's strips
-	local outer = half - R.EdgeLineInset - R.EdgeLineWidth - 0.3 - margin
+	-- inside the edge lines (`outer`, per patch below), and clear of the double yellow's strips
 	local inner = R.CentreLineGap * 0.5 + R.CentreLineWidth + 0.3 + margin
 	local lo, hi = T.PatchLength[1], T.PatchLength[2]
 	for i = math.max(0, math.floor(s0 / cell) - 1), math.floor(s1 / cell) do
@@ -310,6 +324,10 @@ function RoadTexture.patches(spline: any, s0: number, s1: number): { RoadPatch }
 		if b <= s0 or a >= s1 or a < 0 or b > spline.length then
 			continue
 		end
+		-- inside the edge lines where the road is narrowest along the patch (DR-8: the width
+		-- eases, and never overshoots its ends and middle by more than a stud over a patch)
+		local half = math.min(spline:halfAt(a), spline:halfAt((a + b) * 0.5), spline:halfAt(b))
+		local outer = half - R.EdgeLineInset - R.EdgeLineWidth - 0.3 - margin
 		local w = T.PatchWidth[1] + (T.PatchWidth[2] - T.PatchWidth[1]) * hash(i, 4, 285)
 		local dc
 		if hash(i, 5, 285) < T.PatchMiddle and #RoadTexture.centreRuns(spline, a, b) == 0 then

@@ -177,6 +177,8 @@ export type Gen = typeof(setmetatable(
 		crng: Random, -- the carved apexes' own stream, so they move no other choice (T-182)
 		hrng: Random, -- the tight hairpins' own stream (T-333), so they move no other choice
 		wrng: Random, -- the descent legs' weave (T-337), its own stream
+		wrd: Random, -- the road's width (DR-8), its own stream, so it moves no other choice
+		widthStretch: { aim: number, left: number }, -- the width's stand-in aim, and studs left of it
 		-- the weave of the leg the road is on (T-337): how far either way, over what wave, from
 		-- what phase, and where along the leg it is gone by
 		weave: { amp: number, wave: number, phase: number, upTo: number }?,
@@ -198,6 +200,9 @@ export type Gen = typeof(setmetatable(
 	},
 	SplineGen
 ))
+
+-- How long the stand-in width holds each aim (DR-8 step 1, `_width`): studs of road.
+local WIDTH_STRETCH = { 500, 1000 }
 
 local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
@@ -273,6 +278,8 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 		crng = Random.new((seed * 19 + 3089) % 2 ^ 31), -- not the groves' seed: a stream of its own
 		hrng = Random.new((seed * 23 + 4099) % 2 ^ 31),
 		wrng = Random.new((seed * 29 + 5101) % 2 ^ 31),
+		wrd = Random.new((seed * 31 + 6007) % 2 ^ 31),
+		widthStretch = { aim = Config.Road.Width, left = WIDTH_STRETCH[1] * 0.5 },
 		tightNext = 0,
 		tightLast = -math.huge,
 		-- the mountain starts on the side the uphill direction is on (with the fall line square
@@ -704,6 +711,47 @@ function SplineGen._carve(self: Gen, sec: Spline.Section)
 	self.stats.carved += 1
 end
 
+-- THE ROAD'S WIDTH (DR-8, features/road-width.md): the width this section eases to, written
+-- into it as knots `wd`. It eases from the width the road has reached, toward an AIM, no
+-- faster than `Config.Road.WidthRate`, and holds there; a change too big for the section
+-- carries on into the next. Its own random stream, the same two draws every section, so the
+-- width moves no other choice: the curve, the mountainside and the dressing are the road
+-- they were.
+-- STEP 1's AIM IS A STAND-IN: stretches of `WIDTH_STRETCH` studs each narrow, normal or wide
+-- at random, so the easing can be seen and driven. Where it narrows and widens by the road's
+-- own character replaces it (the plan's step 2). A tight hairpin's own shape is laid for the
+-- normal width, so it aims there.
+function SplineGen._width(self: Gen, sec: Spline.Section)
+	local R = Config.Road
+	local w = self.wrd
+	local roll, span = w:NextNumber(), w:NextNumber()
+	local len = sec.len
+	local stretch = self.widthStretch
+	stretch.left -= len
+	if sec.tag == "Start" then
+		stretch.aim, stretch.left = R.Width, WIDTH_STRETCH[1] * 0.5 -- a run starts on normal road
+	elseif stretch.left <= 0 then
+		local options = {}
+		for _, v in { R.WidthNarrow, R.Width, R.WidthWide } do
+			if v ~= stretch.aim then
+				table.insert(options, v)
+			end
+		end
+		stretch.aim = options[math.clamp(math.floor(roll * #options) + 1, 1, #options)]
+		stretch.left = WIDTH_STRETCH[1] + (WIDTH_STRETCH[2] - WIDTH_STRETCH[1]) * span
+	end
+	local aim = if sec.th then R.Width else stretch.aim
+	local w0 = self.spline:widthAt(self.spline.length)
+	local ramp = math.abs(aim - w0) / R.WidthRate
+	if ramp < 1e-6 then
+		sec.wd = { len, w0 }
+	elseif ramp <= len - 1 then
+		sec.wd = { ramp, aim, len, aim }
+	else
+		sec.wd = { len, w0 + (if aim > w0 then 1 else -1) * R.WidthRate * len }
+	end
+end
+
 -- A client's copy: the same road from the same sections, with no choosing.
 -- `fall` is the mountain's uphill heading and `seed` the run's, as the server sent them with
 -- the road (T-190): with both, the copy carries the same mountain (`Road/Ground`, T-218).
@@ -739,6 +787,10 @@ function SplineGen._commit(self: Gen, sec: Spline.Section)
 		self.excessDescent = math.clamp(self.excessDescent - rise - cruise * ds, 0, Config.Range.ContourPitchRise)
 		self.pitchUsed = pitchSpend(self.pitchUsed, grade, nextGrade, ds)
 		prevU, grade = u, nextGrade
+	end
+	-- its width (DR-8), once its curve and mountainside are final, before it is dressed
+	if not sec.wd then
+		self:_width(sec)
 	end
 	-- dressed (T-327) once it is final, before it is laid, so what stands beside it travels
 	-- in it; the dressing reads the section and the road so far, and writes nothing else

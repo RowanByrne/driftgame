@@ -82,7 +82,7 @@ end
 -- Where the car is on the road: (s, d), or the last s and nil when it cannot be found.
 function RoadMapController:_locate(spline, x: number, z: number)
 	local C = Config.RoadMap
-	local reach = Config.Road.Width * 0.5 + C.SearchReach
+	local reach = Config.Road.WidthWide * 0.5 + C.SearchReach -- (the widest the road gets, DR-8)
 	local s, d
 	if self.s then
 		s, d = spline:projectFrom(x, z, self.s)

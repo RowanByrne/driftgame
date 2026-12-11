@@ -100,9 +100,10 @@ function BendDrift.wheelSpan(state: any, spline: any, s: number, d: number): (nu
 end
 
 -- How many of the wheels at `ds` are out of the lines: `side` (-1, 1) is the own lane's side
--- of the double yellow, 0 for the white edge lines only.
-function BendDrift.wheelsOut(ds: { number }, side: number): number
-	local edge = Hairpins.edgeLine()
+-- of the double yellow, 0 for the white edge lines only. `edge`: where the edge lines are
+-- (`Hairpins.edgeLine(spline, s)`: the road's width eases along it, DR-8).
+function BendDrift.wheelsOut(ds: { number }, side: number, edge: number?): number
+	local edge = edge or Hairpins.edgeLine()
 	local n = 0
 	for _, dw in ds do
 		local out = math.abs(dw) > edge
@@ -251,7 +252,7 @@ function BendDrift.Update(self: any, dt: number, state: any)
 	if self.live then
 		local live = self.live
 		self.elapsed += dt
-		self.out = BendDrift.wheelsOut(ds, self.side)
+		self.out = BendDrift.wheelsOut(ds, self.side, Hairpins.edgeLine(spline, s))
 		if state.fell then
 			self:_end(false, "fell")
 		elseif jumped then
@@ -279,7 +280,7 @@ function BendDrift.Update(self: any, dt: number, state: any)
 		if spec.lane == "own" then
 			side = Hairpins.sideOf(d, Hairpins.lineAt(spline, s) or 0)
 		end
-		local out = BendDrift.wheelsOut(ds, side)
+		local out = BendDrift.wheelsOut(ds, side, Hairpins.edgeLine(spline, s))
 		local why = nil
 		if spec.lane == "own" and side == 0 then
 			why = "on the line"

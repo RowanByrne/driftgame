@@ -328,10 +328,12 @@ function Hairpins.lineHalfWidth(): number
 	return R.CentreLineGap * 0.5 + R.CentreLineWidth
 end
 
--- How far out from the centre line the white edge lines' outer sides are (either side).
-function Hairpins.edgeLine(): number
+-- How far out from the centre line the white edge lines' outer sides are (either side), at
+-- `s` on `spline` (DR-8: the road's width eases along it); on normal-width road when not said.
+function Hairpins.edgeLine(spline: any?, s: number?): number
 	local R = Config.Road
-	return R.Width * 0.5 - R.EdgeLineInset
+	local half = if spline and s then spline:halfAt(s) else R.Width * 0.5
+	return half - R.EdgeLineInset
 end
 
 -- Which side of the double yellow a point `d` studs right of the centre line is on, at a
@@ -354,7 +356,7 @@ function Hairpins.locate(spline: any, pos: Vector3, hint: number?): (number?, nu
 	if hint then
 		s, d = spline:projectFrom(pos.X, pos.Z, hint)
 	end
-	local reach = Config.Road.Width * 0.5 + 60
+	local reach = Config.Road.WidthWide * 0.5 + 60
 	if not s or not d or math.abs(d) > reach then
 		s, d = spline:project(pos.X, pos.Z, reach)
 	end

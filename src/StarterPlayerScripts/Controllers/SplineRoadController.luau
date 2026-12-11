@@ -69,7 +69,7 @@ local function validSection(sec: any): boolean
 			return false
 		end
 	end
-	for _, key in { "rl", "rr", "up" } do
+	for _, key in { "rl", "rr", "up", "wd" } do -- (`wd`: the tarmac's width, DR-8)
 		if sec[key] ~= nil and not numbers(sec[key], 2) then
 			return false
 		end

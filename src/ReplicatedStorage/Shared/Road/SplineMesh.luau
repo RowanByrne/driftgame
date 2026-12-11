@@ -114,7 +114,7 @@ function SplineMesh.sections(spline: Spline.Spline, s0: number, s1: number, opts
 	local tol = o.tolerance or M.Tolerance
 	local maxStep = o.maxStep or M.MaxStep
 	local minStep = o.minStep or M.MinStep
-	local half = Config.Road.Width * 0.5
+	local half = spline:widestIn(s0, s1) * 0.5 -- (the width eases along the road, DR-8)
 	local out = { s0 }
 	local s = s0
 	local function off(a: number, b: number, d: number): number
@@ -965,7 +965,8 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		sliceStart = w1
 		return table.unpack(out, 1, out.n)
 	end
-	local half = R.Width * 0.5
+	-- THE TARMAC'S WIDTH EASES ALONG THE ROAD (DR-8): each cut's row is laid across its own
+	-- width, `spline:halfAt(s)` either side
 	local across = o.across or M.Across
 	local cuts = SplineMesh.sections(spline, s0, s1, o)
 	local cx, cy, cz = spline:surfaceXYZ((s0 + s1) * 0.5, 0)
@@ -1065,6 +1066,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		local prevRow, prevNear, prevFar, prevS, prevUV = nil, nil, nil, 0, nil
 		for k, s in cuts do
 			local row, norm, pts = {}, {}, {}
+			local half = spline:halfAt(s)
 			local wL, wR = spline:runoffAt(s, -1), spline:runoffAt(s, 1)
 			local ds = {}
 			for j = 0, RUNOFF_STRIPS - 1 do
@@ -1090,7 +1092,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 					-- the tarmac's vertices, from the left edge to the right: mapped across and
 					-- along, each shaded by its tone
 					if j > lipL and j <= lipR then
-						uv[j] = road.em:AddUV(RoadTexture.uv(s, d, baseS))
+						uv[j] = road.em:AddUV(RoadTexture.uv(s, d, baseS, half))
 						local shade = road.grassShade
 						if shade then
 							shade[row[j]] = road.em:AddColor(RoadTexture.tone(s, d), 1)
@@ -1208,6 +1210,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			local edgesD = { { -gap * 0.5 - lw, -gap * 0.5 }, { gap * 0.5, gap * 0.5 + lw } }
 			local function onTarmac(k: number, d: number): Vector3
 				local tp = tarmacRows[k]
+				local half = spline:halfAt(cuts[k])
 				local f = (d + half) / (2 * half) * across
 				local i = math.clamp(math.floor(f), 0, across - 1)
 				return tp[i + 1]:Lerp(tp[i + 2], f - i)
@@ -1286,6 +1289,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 				end
 				local A, B = tarmacRows[k], tarmacRows[k + 1]
 				local v = math.clamp((s - cuts[k]) / math.max(1e-6, cuts[k + 1] - cuts[k]), 0, 1)
+				local half = spline:halfAt(s)
 				local f = math.clamp((d + half) / (2 * half), 0, 1) * across
 				local i = math.clamp(math.floor(f), 0, across - 1)
 				local u = f - i
@@ -1322,7 +1326,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 					local row: any = {}
 					for j = 1, 4 do
 						local v = em:AddVertex(onDrawn(s, ds[j]) + spline:terrainNormal(s, ds[j]) * pLift - centre)
-						row[j] = { v = v, uv = em:AddUV(RoadTexture.uv(s, ds[j], baseS)), c = cs[j] }
+						row[j] = { v = v, uv = em:AddUV(RoadTexture.uv(s, ds[j], baseS, spline:halfAt(s))), c = cs[j] }
 					end
 					road.vertices += 4
 					if prev then
@@ -1366,6 +1370,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 					return m
 				end
 				local s = cuts[k]
+				local half = spline:halfAt(s)
 				local dFoot = side * (half + spline:lipWidthAt(s, side))
 				local dLip = side * (half + math.max(spline:runoffAt(s, side), spline:lipWidthAt(s, side)))
 				local n = spline:terrainNormal(s, (dFoot + dLip) * 0.5)
@@ -1445,7 +1450,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			local tops, bottoms = table.create(#cuts), table.create(#cuts)
 			local topP, bottomP = table.create(#cuts), table.create(#cuts)
 			for k = 1, #cuts do
-				local w = half + (if groundRunoff then spline:lipWidthAt(cuts[k], side) else spline:runoffAt(cuts[k], side))
+				local w = spline:halfAt(cuts[k]) + (if groundRunoff then spline:lipWidthAt(cuts[k], side) else spline:runoffAt(cuts[k], side))
 				topP[k] = Vector3.new(spline:terrainXYZ(cuts[k], side * w))
 				bottomP[k] = Vector3.new(spline:terrainXYZ(cuts[k], side * (w + skirtLean))) - Vector3.yAxis * skirtDepth
 				tops[k] = em:AddVertex(topP[k] - centre)
@@ -1551,11 +1556,11 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		-- a piece of beam between `a` and `b`, pitched along the road: a cylinder runs along
 		-- the chord (its axis is its X), a box stands upright across the road
 		local function beam(name: string, a: number, b: number, side: number, u: number, y: number, h: number, depth: number, round: boolean)
-			local off = side * (half + u)
-			local ax, _, az = spline:terrainXYZ(a, off)
-			local bx, _, bz = spline:terrainXYZ(b, off)
-			local pa = Vector3.new(ax, spline:terrainY(a, side * half) + y, az)
-			local pb = Vector3.new(bx, spline:terrainY(b, side * half) + y, bz)
+			local ha, hb = spline:halfAt(a), spline:halfAt(b)
+			local ax, _, az = spline:terrainXYZ(a, side * (ha + u))
+			local bx, _, bz = spline:terrainXYZ(b, side * (hb + u))
+			local pa = Vector3.new(ax, spline:terrainY(a, side * ha) + y, az)
+			local pb = Vector3.new(bx, spline:terrainY(b, side * hb) + y, bz)
 			local chord = pb - pa
 			local len = chord.Magnitude
 			if len > 1e-3 then
@@ -1571,6 +1576,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		end
 		-- upright at `s`, looking along the road (level), `u` out and `y` up
 		local function uprightAt(s: number, side: number, u: number, y: number): CFrame
+			local half = spline:halfAt(s)
 			local x, _, z = spline:terrainXYZ(s, side * (half + u))
 			local x0, _, z0 = spline:terrainXYZ(s - 0.5, 0)
 			local x1, _, z1 = spline:terrainXYZ(s + 0.5, 0)
@@ -1643,7 +1649,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 				local n = 0
 				while stop - a > 0.05 do
 					local k = math.abs(spline:curvatureAt(a))
-					local kEdge = k / math.max(0.2, 1 - k * half) -- the tighter, inside edge
+					local kEdge = k / math.max(0.2, 1 - k * spline:halfAt(a)) -- the tighter, inside edge
 					local step = if kEdge > 1e-6 then math.clamp(math.sqrt(8 * T.KRailChordTolerance / kEdge), 2, T.KRailStep) else T.KRailStep
 					local b = math.min(a + step, stop)
 					if stop - b < 1 then

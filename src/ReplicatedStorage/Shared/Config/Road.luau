@@ -38,7 +38,18 @@ return {
 	-- studs long and 7.14 wide as it is actually built, so 50 studs is 7.0 car widths.
 	-- It was 35 -- 4.9 car widths -- until the user drove it and asked for 50. The car is
 	-- NOT rescaled to the road and the road is NOT rescaled to the car.
-	Width = 50, -- studs, kerb to kerb
+	Width = 50, -- studs, kerb to kerb: the NORMAL width, where the road is neither narrow nor wide
+	-- THE WIDTH VARIES (DR-8, features/road-width.md): along the road it eases between the
+	-- narrowest and widest below, kerb to kerb, and back to `Width`. The plan keeps normal at
+	-- 50; the two ends are to be tuned with the user. The width is sent with each section
+	-- (`Spline.Section.wd`) and everything reads `spline:widthAt(s)` / `halfAt(s)`.
+	-- `WidthWide` also sizes the searches that must find the tarmac's edge from anywhere on it.
+	WidthNarrow = 40, -- studs: 5.6 car widths (the 35 first built was 4.9, and too narrow)
+	WidthWide = 62, -- studs: 8.7 car widths. +6 a side, inside the no-crossing gap's 10
+	-- How fast the width may change: studs of WIDTH per stud of road, averaged over an ease
+	-- (smoothstep is 1.5x this at its steepest). 0.08 is each edge leaning in or out about 2.3
+	-- degrees, 3.4 at most: 10 studs of change takes 125 studs of road
+	WidthRate = 0.08,
 	Thickness = 12, -- studs of slab under a parts copy of the road (`Road/SplineParts`)
 	SurfaceY = 0, -- world Y of the road's start
 

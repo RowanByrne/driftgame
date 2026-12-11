@@ -580,8 +580,8 @@ local clusterD: { number } = {}
 local function underAt(ctx: Ground.Context, x: number, z: number): (number?, number?, number?, number?)
 	local spline = ctx.spline
 	local T = Config.Spline.Terrain
-	local half = Config.Road.Width * 0.5
-	local reach = half + math.max(T.RunoffMax, T.GroveRunoff[2]) + 24
+	-- (the tarmac's edge eases along the road, DR-8: searched for at its widest)
+	local reach = Config.Road.WidthWide * 0.5 + math.max(T.RunoffMax, T.GroveRunoff[2]) + 24
 	underEvals += 1
 	local cell = spline.cell
 	local first = spline.firstSample * spline.step
@@ -625,7 +625,7 @@ local function underAt(ctx: Ground.Context, x: number, z: number): (number?, num
 		local s, d = spline:projectFrom(x, z, clusterS[c])
 		if s and d then
 			local side = if d < 0 then -1 else 1
-			local e = math.abs(d) - half - spline:runoffAt(s, side)
+			local e = math.abs(d) - spline:halfAt(s) - spline:runoffAt(s, side)
 			if e < bestE then
 				bestE, bestS, bestD = e, s, d
 			end
@@ -1428,7 +1428,7 @@ local function shadeFrom(spline: any, ctx: Ground.Context, p: { number }, x: num
 		-- (T-270: with the gravel textured, the road's mesh lays a gravel strip over a gravel
 		-- run's runoff; the ground under it stays grass, or its gravel colour smeared out a
 		-- whole cell across the grass beside it, 8 studs and more)
-		if rs and rd and math.abs(rd) > Config.Road.Width * 0.5 and spline:gravelAt(rs, if rd < 0 then -1 else 1) and not RoadTexture.gravelEnabled() then
+		if rs and rd and math.abs(rd) > spline:halfAt(rs) and spline:gravelAt(rs, if rd < 0 then -1 else 1) and not RoadTexture.gravelEnabled() then
 			colour = TT.GravelColour
 		else
 			local b = GrassTexture.blotch(p[1], p[2])
@@ -2663,7 +2663,6 @@ function GroundMeshView.DebugSeams(self: View, roadAhead: number?)
 	end
 	-- the road: centre line, tarmac edges and runoff edges, every 4 studs ahead
 	local spline = self.spline
-	local half = Config.Road.Width * 0.5
 	local above, roadSamples = -math.huge, 0
 	local aboveBySpacing: { [string]: number } = {}
 	local aboveAt = nil
@@ -2671,6 +2670,7 @@ function GroundMeshView.DebugSeams(self: View, roadAhead: number?)
 		local s = math.max(RoadBehind.from(self.along), spline.firstSample * spline.step)
 		local s1 = math.min(spline.length, self.along + (roadAhead or RoadAhead.studs()))
 		while s <= s1 do
+			local half = spline:halfAt(s)
 			for _, side in { -1, 1 } do
 				local w = spline:runoffAt(s, side)
 				for _, d in { 0, half, half + w * 0.5, half + w - 1, half + w - 0.05 } do
@@ -2725,7 +2725,6 @@ function GroundMeshView.DebugWalls(self: View, ahead: number?, step: number?, be
 	if not along then
 		return { on = false }
 	end
-	local half = Config.Road.Width * 0.5
 	local OUT, DS = 40, 0.5
 	local s0 = math.max(spline.firstSample * spline.step, along - (behind or 0))
 	local s1 = math.min(spline.length, along + (ahead or 400))
@@ -2741,7 +2740,7 @@ function GroundMeshView.DebugWalls(self: View, ahead: number?, step: number?, be
 		local yaw = spline:yawAt(s)
 		local rx, rz = math.cos(yaw), -math.sin(yaw)
 		for _, side in { -1, 1 } do
-			local D = half + spline:runoffAt(s, side)
+			local D = spline:halfAt(s) + spline:runoffAt(s, side)
 			local ux, uz = rx * side, rz * side
 			local ex, ez = cx + ux * D, cz + uz * D
 			local ctx = Ground.context(self.field, spline, ex - OUT - 2, ez - OUT - 2, ex + OUT + 2, ez + OUT + 2)
@@ -2887,7 +2886,6 @@ function GroundMeshView.DebugRunoffGap(self: View, ahead: number?, behind: numbe
 	if not along then
 		return { on = false }
 	end
-	local half = Config.Road.Width * 0.5
 	local s0 = math.max(spline.firstSample * spline.step, along - (behind or 100))
 	local s1 = math.min(spline.length, along + (ahead or 100))
 	local gaps: { [string]: { number } } = {}
@@ -2898,6 +2896,7 @@ function GroundMeshView.DebugRunoffGap(self: View, ahead: number?, behind: numbe
 	local trace = {}
 	local s = s0
 	while s <= s1 do
+		local half = spline:halfAt(s)
 		for _, side in { -1, 1 } do
 			local w = spline:runoffAt(s, side)
 			local lw = spline:lipWidthAt(s, side)

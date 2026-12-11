@@ -241,13 +241,13 @@ function ScandiFlick.Update(self: any, dt: number, state: any)
 			end
 		end
 		if self.entered then
-			self.out = BendDrift.wheelsOut(ds, 0)
+			self.out = BendDrift.wheelsOut(ds, 0, Hairpins.edgeLine(spline, s))
 			if self.out > T.MaxWheelsOut then
 				self:_end(false, "past the edge line")
 				return
 			end
 			if self.lane then
-				self.laneOut = BendDrift.wheelsOut(ds, self.side)
+				self.laneOut = BendDrift.wheelsOut(ds, self.side, Hairpins.edgeLine(spline, s))
 				if self.laneOut > T.MaxWheelsOut then
 					self.lane = false
 				end
