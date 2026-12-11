@@ -43,6 +43,7 @@ local RAILS = 4 -- the first runs longer than `MIN_RUN`, either side
 local MIN_RUN = 120
 local IN_RAIL = 0.25 -- studs: deeper than this is in the rail (the push holds a car 0.05 off)
 local AWAY_SECONDS = 3
+local AWAY_SPEED = 20 -- studs/s the car must be doing, on the road, once it has driven off
 
 local function fmt(x: number, p: number?): string
 	return string.format("%." .. tostring(p or 2) .. "f", x)
@@ -149,21 +150,21 @@ local function inRail(env, st, rail, sHint: number): (number, number)
 	return worst, endIn
 end
 
--- RunTests' autopilot, aimed down the road from where the car is.
-local function autopilot(env, st, sHint: number)
+-- A player driving off after the crash: the nose turned toward the middle of the road 30 studs
+-- on, as hard as the finger allows while it is far off, and the car driven there. (RunTests'
+-- autopilot steers by the travel and gently at a crawl: it is for driving, not for getting a
+-- car stopped facing the rail going again.)
+local function driveOff(env, st, sHint: number)
 	local sp = env.sp
-	local speed = math.sqrt(st.velocity.X ^ 2 + st.velocity.Z ^ 2)
-	local heading = if speed > 1 then Vector3.new(st.velocity.X / speed, 0, st.velocity.Z / speed) else dir(st.yaw)
-	local look = math.clamp(speed * 0.9, 30, 120)
-	local tx, tz = sp:planAt(math.min(sHint + look, sp.length))
+	local tx, tz = sp:planAt(math.min(sHint + 30, sp.length))
+	local nose = dir(st.yaw)
 	local dx, dz = tx - st.position.X, tz - st.position.Z
 	local len = math.sqrt(dx * dx + dz * dz)
-	local steer = 0
-	if len > 1e-3 then
-		local alpha = math.atan2((dx / len) * heading.Z - (dz / len) * heading.X, (dx / len) * heading.X + (dz / len) * heading.Z)
-		steer = math.clamp(speed * (2 * math.sin(alpha) / look) / env.rateK, -1, 1)
+	if len < 1e-3 then
+		return { steer = 0, handbrake = false }
 	end
-	return { steer = steer, handbrake = false }
+	local alpha = math.atan2((dx / len) * nose.Z - (dz / len) * nose.X, (dx / len) * nose.X + (dz / len) * nose.Z)
+	return { steer = math.clamp(3 * alpha / env.rateK, -1, 1), handbrake = false }
 end
 
 -- One drive: from (s0, d0) travelling along `velYaw` at `v`, the nose at `noseYaw`, the finger
@@ -220,7 +221,7 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 	if away then
 		local sStart = sHint
 		for i = 1, math.floor(AWAY_SECONDS / dt) do
-			Model.step(st, autopilot(env, st, sHint), dt, world)
+			Model.step(st, driveOff(env, st, sHint), dt, world)
 			observe(steps + i)
 		end
 		local _, dEnd = sp:projectFrom(st.position.X, st.position.Z, sHint)
@@ -228,7 +229,8 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 		r.progress = sHint - sStart
 		r.endD = (dEnd or math.huge) * side
 		r.endSpeed = Vector3.new(st.velocity.X, 0, st.velocity.Z).Magnitude
-		r.stuck = w > IN_RAIL or e > IN_RAIL or r.progress < 20 or r.endD > env.half
+		-- stuck: still in the rail, not going, or not on the road (through the rail, or round it)
+		r.stuck = w > IN_RAIL or e > IN_RAIL or r.endSpeed < AWAY_SPEED or math.abs(r.endD) > env.half
 	end
 	return r
 end
@@ -354,7 +356,7 @@ function Tests.run(_self, folder)
 	check(
 		"after every hit the car drives away",
 		res.stuck == 0,
-		`{res.runs} drives, {res.stuck} stuck (left in the rail, under 20 studs on in {AWAY_SECONDS} s, or ended off the road){if res.stuck > 0 then ": " .. sample() else ""}`
+		`{res.runs} drives, {res.stuck} stuck ({AWAY_SECONDS} s after the crash still in the rail, slower than {AWAY_SPEED} studs/s, or off the road){if res.stuck > 0 then ": " .. sample() else ""}`
 	)
 
 	-- THE CRASH ITSELF, on the first rail: a hard hit bounces off and costs speed; a graze
