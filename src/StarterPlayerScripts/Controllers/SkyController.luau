@@ -14,8 +14,9 @@
 -- THE INSTANCES it drives, made on this client if the place has none, and adopted if it
 -- has: Lighting's `Atmosphere` and `Sky`, the Terrain's `Clouds`, and three post effects of
 -- its own in Lighting (`DayNightGrade`, `DayNightBloom`, `DayNightRays`). Which lighting Roblox
--- draws with (`LightingStyle`, `PrioritizeLightingQuality`) is set here too, so a bare place
--- cannot leave the game on voxel lighting (`Config.DayNight.Fixed`, DR-11).
+-- draws with (`LightingStyle`, `PrioritizeLightingQuality`) is NOT set here: a game script may
+-- not write it (measured: "lacking capability PluginOrOpenCloud"), so it is a place setting,
+-- written by Lync from `default.project.json` (DR-11).
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -139,8 +140,6 @@ function SkyController:Init()
 	rays = adopt(Lighting, "SunRaysEffect", "DayNightRays")
 	rays.Spread = fixed.SunRaysSpread
 
-	Lighting.LightingStyle = fixed.LightingStyle
-	Lighting.PrioritizeLightingQuality = fixed.PrioritizeLightingQuality
 	Lighting.GlobalShadows = fixed.GlobalShadows
 	Lighting.EnvironmentDiffuseScale = fixed.EnvironmentDiffuseScale
 	Lighting.EnvironmentSpecularScale = fixed.EnvironmentSpecularScale
