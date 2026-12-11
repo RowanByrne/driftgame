@@ -164,8 +164,10 @@ local function driveOff(env, st, sHint: number, rail)
 	local sp = env.sp
 	local _, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
 	local across = 0
-	if dc and dc * rail.side > env.half + env.T.KRailThickness * 0.5 then
-		across = dc
+	local railT = env.T.KRailThickness
+	if dc and dc * rail.side > env.half + railT * 0.5 then
+		-- behind it: on along a line clear of it, not into its end
+		across = rail.side * math.max(dc * rail.side, env.half + railT + env.D.BodyWidth * 0.5 + 1)
 	end
 	local sAim = math.min(sHint + 30, sp.length)
 	local cx, cz = sp:planAt(sAim)
@@ -429,7 +431,7 @@ function Tests.run(_self, folder)
 	for _, c in checks do
 		passed = passed and c.ok
 	end
-	return passed, checks
+	return { passed = passed, total = #checks, checks = checks }
 end
 
 return Tests
