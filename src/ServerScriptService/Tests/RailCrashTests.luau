@@ -43,7 +43,10 @@ local RAILS = 4 -- the first runs longer than `MIN_RUN`, either side
 local MIN_RUN = 120
 local IN_RAIL = 0.25 -- studs: deeper than this is in the rail (the push holds a car 0.05 off)
 local AWAY_SECONDS = 3
-local AWAY_SPEED = 20 -- studs/s the car must be doing once it has driven off, if still by the rail
+-- studs/s the car must be doing once it has driven off, if still by the rail. A car the rail
+-- holds crawls under the pin's `UnstickSpeed` (5); one driving off from a dead stop after a
+-- head-on crash is past this within the three seconds
+local AWAY_SPEED = 10
 local NEAR = 2 -- studs from the rail's face that is still by it
 
 local function fmt(x: number, p: number?): string
