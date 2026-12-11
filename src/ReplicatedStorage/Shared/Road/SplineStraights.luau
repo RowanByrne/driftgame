@@ -50,32 +50,51 @@ function Straights.new(): Tracker
 	return { key = -math.huge, count = 0, countedTo = -math.huge, s = {}, y = {}, first = 1, at = 0 }
 end
 
--- After a section is laid: read the headings of the new road, find the run back from the end,
--- and count it if it has just become a long straight. `key` is the phase at the road's end.
--- Returns true when a long straight was counted.
+-- After a section is laid: read the headings of the new road and, at each, the run back from
+-- it; a run that has just reached `LongStraight` and does not overlap the last counted straight
+-- is a new one, counted. `key` is the phase at the road's end. Returns true when one was counted.
 function Straights.laid(tr: Tracker, spline: Spline.Spline, key: number): boolean
 	local R = Config.Range
 	local step = Config.Spline.CheckStep
 	local band = math.rad(R.StraightBand)
 	local S, Y = tr.s, tr.y
+	local fresh = #S + 1
 	while tr.at <= spline.length + 1e-6 do
 		table.insert(S, tr.at)
 		table.insert(Y, spline:yawAt(tr.at))
 		tr.at += step
 	end
 	local n = #S
-	-- (back from the end while the band holds: never past the last run's start, whose band
-	-- already broke one heading further back)
-	local hi, lo = Y[n], Y[n]
-	local j = n
-	while j > tr.first do
-		local y = Y[j - 1]
-		local h2, l2 = math.max(hi, y), math.min(lo, y)
-		if h2 - l2 > band then
-			break
-		end
-		hi, lo, j = h2, l2, j - 1
+	if key > tr.key then
+		-- a new climb or descent: its count starts again, with the counted straight the road is
+		-- still on if it carries on into it
+		tr.key = key
+		tr.count = if fresh > 1 and tr.countedTo >= S[fresh - 1] then 1 else 0
 	end
+	local counted = false
+	for i = fresh, n do
+		-- (back from heading i while the band holds: never past the last run's start, whose band
+		-- already broke one heading further back)
+		local hi, lo = Y[i], Y[i]
+		local j = i
+		while j > tr.first do
+			local y = Y[j - 1]
+			local h2, l2 = math.max(hi, y), math.min(lo, y)
+			if h2 - l2 > band then
+				break
+			end
+			hi, lo, j = h2, l2, j - 1
+		end
+		tr.first = j
+		if S[i] - S[j] >= R.LongStraight then
+			if S[j] >= tr.countedTo then
+				tr.count += 1
+				counted = true
+			end
+			tr.countedTo = S[i]
+		end
+	end
+	local j = tr.first
 	if j > KEEP then
 		local m = n - j + 1
 		table.move(S, j, n, 1)
@@ -84,24 +103,7 @@ function Straights.laid(tr: Tracker, spline: Spline.Spline, key: number): boolea
 			S[i] = nil
 			Y[i] = nil
 		end
-		j, n = 1, m
-	end
-	tr.first = j
-	local from, tip = S[j], S[n]
-	local long = tip - from >= R.LongStraight
-	if key > tr.key then
-		-- a new climb or descent: its count starts again, with the counted straight the road is
-		-- still on if it carries on into it
-		tr.key = key
-		tr.count = if long and from < tr.countedTo then 1 else 0
-	end
-	local counted = false
-	if long then
-		if from >= tr.countedTo then
-			tr.count += 1
-			counted = true
-		end
-		tr.countedTo = tip
+		tr.first = 1
 	end
 	return counted
 end

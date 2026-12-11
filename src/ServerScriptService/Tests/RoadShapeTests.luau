@@ -7,9 +7,10 @@
 -- On `RangeTests`' road seeds (1 to 16, 50 000 studs each), and seed 7 again to 100 000 (past
 -- its recorded drive), each road's:
 --   * LONG STRAIGHTS: a run of at least `Range.LongStraight` studs whose heading stays within
---     `Range.StraightBand` (between its most-left and most-right), read every `STEP` studs and
---     taken from the start, longest first, none overlapping; each with its length, the climb or
---     descent it is on and what laid it (the sections under it, by length);
+--     `Range.StraightBand` (between its most-left and most-right), read every `STEP` studs, runs
+--     that overlap being one straight (a long gentle sweep is one), as the generator counts them;
+--     each with its length, the climb or descent it is on and what laid it (the sections under
+--     it, by length);
 --   * A CLIMB is the road on the face of the ridge ahead, a DESCENT the road on the face of the
 --     one behind, toward the ridge ahead (`Range.shape`'s ridge against `Range.ridgeAhead`, split
 --     on the valley floor), never going back to one it has left: the rule the guard counts by
@@ -190,28 +191,41 @@ function Tests.lay(_, seed: number, length: number, SplineGen)
 	return gen, laid, (os.clock() - t0) * 1000
 end
 
--- Every long straight in headings `Y` read at `S`: from the start, the longest run within
--- `band` from there, if it is `minLen` long; then on from its end.
+-- Every long straight in headings `Y` read at `S`, as the generator counts them
+-- (`Road/SplineStraights`): at each heading the run back from it within `band`; where that is
+-- `minLen` long the road is on a long straight, from the run's start, and one whose run starts
+-- before the last one's end is that one carrying on (a long gentle sweep is one straight).
 local function straights(S, Y, minLen: number, band: number): { { number } }
 	local out = {}
-	local n = #S
-	local i = 1
-	while i < n do
-		local hi, lo = Y[i], Y[i]
-		local j = i
-		while j < n do
-			local y = Y[j + 1]
-			local h2, l2 = math.max(hi, y), math.min(lo, y)
-			if h2 - l2 > band then
-				break
-			end
-			hi, lo, j = h2, l2, j + 1
+	local cur = nil
+	local hiQ, loQ = {}, {}
+	local hh, lh, l = 1, 1, 1
+	for i = 1, #S do
+		local y = Y[i]
+		while #hiQ >= hh and Y[hiQ[#hiQ]] <= y do
+			table.remove(hiQ)
 		end
-		if S[j] - S[i] >= minLen then
-			table.insert(out, { i, j })
-			i = j + 1
-		else
-			i += 1
+		table.insert(hiQ, i)
+		while #loQ >= lh and Y[loQ[#loQ]] >= y do
+			table.remove(loQ)
+		end
+		table.insert(loQ, i)
+		while Y[hiQ[hh]] - Y[loQ[lh]] > band do
+			l += 1
+			if hiQ[hh] < l then
+				hh += 1
+			end
+			if loQ[lh] < l then
+				lh += 1
+			end
+		end
+		if S[i] - S[l] >= minLen then
+			if cur and S[l] < S[cur[2]] then
+				cur[2] = i
+			else
+				cur = { l, i }
+				table.insert(out, cur)
+			end
 		end
 	end
 	return out
@@ -402,7 +416,7 @@ function Tests.measure(_, gen, laid, opts)
 end
 
 -- Every road (`ROAD_SEEDS` to `ROAD_LENGTH`, and `LONG_SEED` to `LONG_LENGTH`), its report and
--- lines, and the totals. `opts.seeds`, `opts.length` and `opts.long = false` narrow it.
+-- lines, and the totals. `opts.seeds`, `opts.length` and `opts.long = false` change which.
 function Tests.road(_, opts)
 	local seeds = (opts and opts.seeds) or ROAD_SEEDS
 	local length = (opts and opts.length) or ROAD_LENGTH
