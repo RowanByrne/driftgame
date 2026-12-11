@@ -43,7 +43,8 @@ local RAILS = 4 -- the first runs longer than `MIN_RUN`, either side
 local MIN_RUN = 120
 local IN_RAIL = 0.25 -- studs: deeper than this is in the rail (the push holds a car 0.05 off)
 local AWAY_SECONDS = 3
-local AWAY_SPEED = 20 -- studs/s the car must be doing, on the road, once it has driven off
+local AWAY_SPEED = 20 -- studs/s the car must be doing once it has driven off, if still by the rail
+local NEAR = 2 -- studs from the rail's face that is still by it
 
 local function fmt(x: number, p: number?): string
 	return string.format("%." .. tostring(p or 2) .. "f", x)
@@ -179,7 +180,7 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 	st.velocity = dir(velYaw) * v
 	st.time = 10
 	local input = { steer = math.clamp(-side * rate / env.rateK, -1, 1), handbrake = false }
-	local r = { worst = -math.huge, endIn = -math.huge, inSteps = 0, walls = 0, hitAt = nil, before = 0, after = nil, outAfter = nil }
+	local r = { worst = -math.huge, endIn = -math.huge, inSteps = 0, walls = 0, hitAt = nil, before = 0, after = nil, outAfter = nil, lift = 0 }
 	local sHint = s0
 	local dt = D.FixedStep
 	local function observe(i: number)
@@ -209,6 +210,10 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 		if r.hitAt and i == r.hitAt + math.floor(0.25 / dt) then
 			r.after = Vector3.new(st.velocity.X, 0, st.velocity.Z).Magnitude
 		end
+		-- how far the crash threw the body up off its ride height, in the second after it
+		if r.hitAt and i <= r.hitAt + math.floor(1 / dt) and st.groundY then
+			r.lift = math.max(r.lift, st.position.Y - st.groundY - D.RideHeight)
+		end
 	end
 	local steps = math.floor(seconds / dt)
 	for i = 1, steps do
@@ -224,13 +229,16 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 			Model.step(st, driveOff(env, st, sHint), dt, world)
 			observe(steps + i)
 		end
-		local _, dEnd = sp:projectFrom(st.position.X, st.position.Z, sHint)
+		local sEnd, dEnd = sp:projectFrom(st.position.X, st.position.Z, sHint)
 		local w, e = inRail(env, st, rail, sHint)
 		r.progress = sHint - sStart
 		r.endD = (dEnd or math.huge) * side
 		r.endSpeed = Vector3.new(st.velocity.X, 0, st.velocity.Z).Magnitude
-		-- stuck: still in the rail, not going, or not on the road (through the rail, or round it)
-		r.stuck = w > IN_RAIL or e > IN_RAIL or r.endSpeed < AWAY_SPEED or math.abs(r.endD) > env.half
+		-- STUCK is the rail's doing: still in it, through it (its middle past the rail's, within
+		-- the run), or still against it and not going. A car the driver ran off the road
+		-- somewhere else, or spun to a halt out on the grass, is not the rail's.
+		local through = sEnd ~= nil and sEnd >= rail.a and sEnd <= rail.b and r.endD > env.half + env.T.KRailThickness * 0.5
+		r.stuck = w > IN_RAIL or e > IN_RAIL or through or (w > -NEAR and r.endSpeed < AWAY_SPEED)
 	end
 	return r
 end
@@ -239,11 +247,14 @@ end
 local function sweepGrid(env, grid, families: { [string]: boolean })
 	local half, D = env.half, env.D
 	local bw = D.BodyWidth * 0.5
-	local out = { runs = 0, inRail = 0, stuck = 0, worst = -math.huge, endIn = -math.huge, rows = {}, hits = {} }
+	local out = { runs = 0, inRail = 0, stuck = 0, worst = -math.huge, endIn = -math.huge, lift = 0, rows = {}, hits = {} }
 	local function record(label: string, r)
 		out.runs += 1
 		out.worst = math.max(out.worst, r.worst)
 		out.endIn = math.max(out.endIn, r.endIn)
+		if r.lift > out.lift then
+			out.lift, out.liftAt = r.lift, label
+		end
 		local bad = r.worst > IN_RAIL or r.endIn > IN_RAIL
 		if bad then
 			out.inRail += 1
@@ -292,7 +303,7 @@ local function sweepGrid(env, grid, families: { [string]: boolean })
 						-- back up the road into the run's end
 						local s1 = rail.b + 30
 						local yaw1 = env.sp:yawAt(s1) + math.pi + side * math.rad(ang)
-						local r2 = drive(env, rail, s1, side * (half - bw + overlap), yaw1, yaw1, v, 0, 1.5, false)
+						local r2 = drive(env, rail, s1, side * (half - bw + overlap), yaw1, yaw1, v, 0, 1.5, true)
 						record(string.format("end of rail %d (driven backwards up the road), %d studs/s, %s over its line, %d deg", ri, v, fmt(overlap, 1), ang), r2)
 					end
 				end
@@ -321,6 +332,8 @@ function Tests.measure(_self, folder, families)
 		stuck = res.stuck,
 		worst = res.worst,
 		endIn = res.endIn,
+		lift = res.lift,
+		liftAt = res.liftAt,
 		rails = #env.rails,
 		seconds = os.clock() - t0,
 		rows = rows,
@@ -351,12 +364,12 @@ function Tests.run(_self, folder)
 	check(
 		"a hit at any angle and speed never leaves the car in the rail",
 		res.inRail == 0,
-		`{res.runs} drives: {res.inRail} with the car in a rail (deepest {fmt(res.worst)} studs past its face, an end {fmt(res.endIn)} studs inside the car){if res.inRail > 0 then ": " .. sample() else ""}`
+		`{res.runs} drives: {res.inRail} with the car in a rail (deepest {fmt(res.worst)} studs past its face, an end {fmt(res.endIn)} studs inside the car; the hardest crash lifted it {fmt(res.lift)} studs off its ride height){if res.inRail > 0 then ": " .. sample() else ""}`
 	)
 	check(
 		"after every hit the car drives away",
 		res.stuck == 0,
-		`{res.runs} drives, {res.stuck} stuck ({AWAY_SECONDS} s after the crash still in the rail, slower than {AWAY_SPEED} studs/s, or off the road){if res.stuck > 0 then ": " .. sample() else ""}`
+		`{res.runs} drives, {res.stuck} stuck ({AWAY_SECONDS} s after the crash still in the rail, through it, or within {NEAR} studs of it slower than {AWAY_SPEED} studs/s){if res.stuck > 0 then ": " .. sample() else ""}`
 	)
 
 	-- THE CRASH ITSELF, on the first rail: a hard hit bounces off and costs speed; a graze
