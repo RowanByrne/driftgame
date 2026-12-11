@@ -128,11 +128,15 @@ local function inRail(env, st, rail, sHint: number): (number, number)
 	local fwd, right = env.Model.axes(st.yaw)
 	local _, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
 	local roadSide = not dc or dc * side < half + railT * 0.5
+	-- a car whose wheels are over the rail's top is over it, not in it
+	local function below(s: number): boolean
+		return st.position.Y - D.RideHeight < sp:terrainY(s, side * half) + env.T.KRailHeight
+	end
 	local worst = -math.huge
 	for _, p in env.outline do
 		local q = st.position + right * (bw * p[1]) + fwd * (bl * p[2])
 		local s, d = sp:projectFrom(q.X, q.Z, sHint)
-		if s and d and d * side > 0 and s >= rail.a and s <= rail.b then
+		if s and d and d * side > 0 and s >= rail.a and s <= rail.b and below(s) then
 			local depth = if roadSide then d * side - half else half + railT - d * side
 			-- a car far out past the rail (off the road somewhere else) is not in it
 			if roadSide or d * side < half + railT + 20 then
@@ -142,7 +146,7 @@ local function inRail(env, st, rail, sHint: number): (number, number)
 	end
 	local endIn = -math.huge
 	for _, sEnd in { rail.a, rail.b } do
-		for _, dd in { 0, railT * 0.5, railT } do
+		for _, dd in (if below(sEnd) then { 0, railT * 0.5, railT } else {}) do
 			local x, _, z = sp:surfaceXYZ(sEnd, side * (half + dd))
 			local rel = Vector3.new(x - st.position.X, 0, z - st.position.Z)
 			endIn = math.max(endIn, math.min(bw - math.abs(rel:Dot(right)), bl - math.abs(rel:Dot(fwd))))
@@ -180,15 +184,24 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 	st.velocity = dir(velYaw) * v
 	st.time = 10
 	local input = { steer = math.clamp(-side * rate / env.rateK, -1, 1), handbrake = false }
-	local r = { worst = -math.huge, endIn = -math.huge, inSteps = 0, walls = 0, hitAt = nil, before = 0, after = nil, outAfter = nil, lift = 0 }
+	local r = { worst = -math.huge, endIn = -math.huge, inSteps = 0, walls = 0, hitAt = nil, before = 0, after = nil, outAfter = nil, lift = 0, far = nil, through = false }
 	local sHint = s0
 	local dt = D.FixedStep
 	local function observe(i: number)
-		local s = sp:projectFrom(st.position.X, st.position.Z, sHint)
+		local s, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
 		if s then
 			sHint = s
 		end
 		local w, e = inRail(env, st, rail, sHint)
+		-- THROUGH: the car's middle crossed the rail's line alongside the run, either way. Gone
+		-- round an end, or off the road where no rail stands, is not through it.
+		if s and dc and s >= rail.a and s <= rail.b then
+			local far = dc * side > env.half + env.T.KRailThickness * 0.5
+			if r.far ~= nil and r.far ~= far then
+				r.through = true
+			end
+			r.far = far
+		end
 		r.worst = math.max(r.worst, w)
 		r.endIn = math.max(r.endIn, e)
 		if w > IN_RAIL or e > IN_RAIL then
@@ -210,8 +223,9 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 		if r.hitAt and i == r.hitAt + math.floor(0.25 / dt) then
 			r.after = Vector3.new(st.velocity.X, 0, st.velocity.Z).Magnitude
 		end
-		-- how far the crash threw the body up off its ride height, in the second after it
-		if r.hitAt and i <= r.hitAt + math.floor(1 / dt) and st.groundY then
+		-- how far the crash threw the body up off its ride height, in the second after it, while
+		-- it is by the rail (not over a drop it has gone off since)
+		if r.hitAt and i <= r.hitAt + math.floor(1 / dt) and st.groundY and w > -NEAR then
 			r.lift = math.max(r.lift, st.position.Y - st.groundY - D.RideHeight)
 		end
 	end
@@ -229,16 +243,15 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 			Model.step(st, driveOff(env, st, sHint), dt, world)
 			observe(steps + i)
 		end
-		local sEnd, dEnd = sp:projectFrom(st.position.X, st.position.Z, sHint)
+		local _, dEnd = sp:projectFrom(st.position.X, st.position.Z, sHint)
 		local w, e = inRail(env, st, rail, sHint)
 		r.progress = sHint - sStart
 		r.endD = (dEnd or math.huge) * side
 		r.endSpeed = Vector3.new(st.velocity.X, 0, st.velocity.Z).Magnitude
-		-- STUCK is the rail's doing: still in it, through it (its middle past the rail's, within
-		-- the run), or still against it and not going. A car the driver ran off the road
-		-- somewhere else, or spun to a halt out on the grass, is not the rail's.
-		local through = sEnd ~= nil and sEnd >= rail.a and sEnd <= rail.b and r.endD > env.half + env.T.KRailThickness * 0.5
-		r.stuck = w > IN_RAIL or e > IN_RAIL or through or (w > -NEAR and r.endSpeed < AWAY_SPEED)
+		-- STUCK is the rail's doing: still in it, through it, or still against it and not going.
+		-- A car the driver ran off the road somewhere else, or spun to a halt out on the grass,
+		-- is not the rail's.
+		r.stuck = w > IN_RAIL or e > IN_RAIL or r.through == true or (w > -NEAR and r.endSpeed < AWAY_SPEED)
 	end
 	return r
 end
