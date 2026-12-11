@@ -332,11 +332,11 @@ return {
 	-- climb/descent"). A run of `LongStraight` studs whose heading stays within `StraightBand`
 	-- (its most-left to its most-right) is a long straight, and each climb and each descent may
 	-- have `StraightAllowed`, the first that form. After that the road is held: a section is laid
-	-- only if it ends with the run still within `StraightGuard` studs, or bends out of the run's
-	-- band before the run is `LongStraight` long (a random straight is cut to the room left); along
-	-- a leg, if none of those is clear, the best turning at `StraightBreak` or tighter. Planned
-	-- hairpins, escapes and rescues are never held (`Road/SplineStraights`). false: the road as it
-	-- was, exactly
+	-- only if, along it, the run (the stretch back within the band) never reaches `LongStraight`
+	-- and ends within `StraightGuard` studs, so a would-be straight bends out of its band by then
+	-- (a random straight is cut to the room left); along a leg, if none of those is clear, the
+	-- best turning at `StraightBreak` or tighter. Planned hairpins, escapes and rescues are never
+	-- held (`Road/SplineStraights`). false: the road as it was, exactly
 	StraightCap = true,
 	LongStraight = 400, -- studs
 	StraightBand = 10, -- degrees

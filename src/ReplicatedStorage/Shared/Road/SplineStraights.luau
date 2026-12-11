@@ -10,10 +10,12 @@
 --
 -- Each CLIMB and each DESCENT (`phase`) may have `StraightAllowed` of them, the first that
 -- form: a run is counted the moment it reaches `LongStraight`, and runs on as far as it would
--- have. After that the road is HELD (`held`): a section is chosen only if it FITS (`fits`),
--- ending with the run still within `StraightGuard` studs (past the counted straight's end), or
--- bending out of the run's band before the run reaches `LongStraight`. The count starts again on
--- each climb and descent; a counted straight that carries on into the next one counts there too.
+-- have. After that the road is HELD (`held`): a section is chosen only if it FITS (`fits`): along
+-- it the run never reaches `LongStraight`, and where it ends the run is within `StraightGuard`
+-- (both from the counted straight's end, where the run overlaps it). So a nearly straight run
+-- grows to `StraightGuard` at most, and then the road bends out of its band. The count starts
+-- again on each climb and descent; a counted straight that carries on into the next one counts
+-- there too.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,8 +33,6 @@ export type Tracker = {
 	y: { number },
 	first: number, -- ...from the run's start (the index in `s`)
 	at: number, -- s: the next heading to read
-	hi: number, -- the run's most-left heading (radians, as `Spline.yawAt`)...
-	lo: number, -- ...and most-right
 }
 
 local KEEP = 256 -- headings behind the run kept before they are let go
@@ -47,7 +47,7 @@ function Straights.phase(r: Range.Range, x: number, z: number): number
 end
 
 function Straights.new(): Tracker
-	return { key = -math.huge, count = 0, countedTo = -math.huge, s = {}, y = {}, first = 1, at = 0, hi = 0, lo = 0 }
+	return { key = -math.huge, count = 0, countedTo = -math.huge, s = {}, y = {}, first = 1, at = 0 }
 end
 
 -- After a section is laid: read the headings of the new road, find the run back from the end,
@@ -86,7 +86,7 @@ function Straights.laid(tr: Tracker, spline: Spline.Spline, key: number): boolea
 		end
 		j, n = 1, m
 	end
-	tr.first, tr.hi, tr.lo = j, hi, lo
+	tr.first = j
 	local from, tip = S[j], S[n]
 	local long = tip - from >= R.LongStraight
 	if key > tr.key then
@@ -138,31 +138,68 @@ local function yawAt(yaw0: number, k0: number, knots: { number }, u: number): nu
 	return yaw + k * (u - s)
 end
 
--- Whether a section of curvature knots `knots`, laid from the road's end (heading `yaw0`,
--- curvature `k0`) with the run `run` studs long (`held`), fits: it ends with the run still
--- within `StraightGuard`, or it bends out of the run's band before the run reaches
--- `LongStraight`.
-function Straights.fits(tr: Tracker, run: number, yaw0: number, k0: number, knots: { number }): boolean
+-- Whether a section of curvature knots `knots`, laid from the road's end (`length`, heading
+-- `yaw0`, curvature `k0`), fits: read every `CheckStep` studs along it, the run (the longest
+-- stretch back within the band, from the counted straight's end if it overlaps it) never
+-- reaches `LongStraight`, and is within `StraightGuard` where the section ends. So a section
+-- either ends before the run has grown past `StraightGuard`, or bends far enough out of it in
+-- time; a bend that keeps within the band is still the straight.
+function Straights.fits(tr: Tracker, length: number, yaw0: number, k0: number, knots: { number }): boolean
 	local R = Config.Range
 	local band = math.rad(R.StraightBand)
 	local step = Config.Spline.CheckStep
 	local len = knots[#knots - 1]
-	local hi, lo = math.max(tr.hi, yaw0), math.min(tr.lo, yaw0)
+	-- the run's headings (no run ending further on starts before it), the road's end, then the
+	-- section's
+	local ss, ys = {}, {}
+	for i = tr.first, #tr.s do
+		table.insert(ss, tr.s[i])
+		table.insert(ys, tr.y[i])
+	end
+	if #ss == 0 or length > ss[#ss] + 1e-6 then
+		table.insert(ss, length)
+		table.insert(ys, yaw0)
+	end
+	local before = #ss
 	local u = 0
-	while true do
+	repeat
 		u = math.min(u + step, len)
-		local y = yawAt(yaw0, k0, knots, u)
-		hi, lo = math.max(hi, y), math.min(lo, y)
-		if hi - lo > band then
-			return run + u < R.LongStraight
+		table.insert(ss, length + u)
+		table.insert(ys, yawAt(yaw0, k0, knots, u))
+	until u >= len
+	-- the run back from each heading (two pointers, the most-left and most-right kept in order)
+	local hiQ, loQ = {}, {}
+	local hh, lh, l = 1, 1, 1
+	for i = 1, #ss do
+		local y = ys[i]
+		while #hiQ >= hh and ys[hiQ[#hiQ]] <= y do
+			table.remove(hiQ)
 		end
-		if u >= len then
-			return run + len <= R.StraightGuard
+		table.insert(hiQ, i)
+		while #loQ >= lh and ys[loQ[#loQ]] >= y do
+			table.remove(loQ)
 		end
-		if run + u >= R.LongStraight then
-			return false
+		table.insert(loQ, i)
+		while ys[hiQ[hh]] - ys[loQ[lh]] > band do
+			l += 1
+			if hiQ[hh] < l then
+				hh += 1
+			end
+			if loQ[lh] < l then
+				lh += 1
+			end
+		end
+		if i > before then
+			local run = ss[i] - math.max(ss[l], tr.countedTo)
+			if run >= R.LongStraight then
+				return false
+			end
+			if i == #ss then
+				return run <= R.StraightGuard
+			end
 		end
 	end
+	return true
 end
 
 return Straights

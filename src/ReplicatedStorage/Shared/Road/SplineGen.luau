@@ -1699,7 +1699,7 @@ function SplineGen._contour(self: Gen, original: Spline.Section): Spline.Section
 	local function try(knots: { number }?, kt: number, radius: number?)
 		if not knots then return end
 		-- (held to the climb's or descent's allowed straights, only one that fits, features/road-shape.md)
-		if self.held and self.straight and not Straights.fits(self.straight, self.held, yaw, k0, knots) then return end
+		if self.held and self.straight and not Straights.fits(self.straight, self.spline.length, yaw, k0, knots) then return end
 		local score = contourCost(self, knots, bestScore, headingCost)
 		if score < bestScore and self:_exitClear(knots, kt) then
 			best, bestK, bestRadius, bestScore = knots, kt, radius, score
@@ -1790,7 +1790,7 @@ function SplineGen._candidate(self: Gen): (Spline.Section?, string?, number?, nu
 		return nil, "heading"
 	end
 	-- (held, features/road-shape.md: only one that fits)
-	if self.held and self.straight and not Straights.fits(self.straight, self.held, yaw0, k0, knots) then
+	if self.held and self.straight and not Straights.fits(self.straight, s0, yaw0, k0, knots) then
 		return nil, "straight"
 	end
 	if not self:_exitClear(knots, kt) then
@@ -2097,7 +2097,7 @@ function SplineGen._follow(self: Gen, nearest: Spline.Section?, nearOff: number?
 			return
 		end
 		-- (held to the climb's or descent's allowed straights, only one that fits, features/road-shape.md)
-		if self.held and self.straight and not Straights.fits(self.straight, self.held, yaw0, k0, knots) then
+		if self.held and self.straight and not Straights.fits(self.straight, self.spline.length, yaw0, k0, knots) then
 			return
 		end
 		local cost = headingCost(yawAfter(yaw0, k0, knots) + 0.5 * kt * transition(kt, 0))
@@ -2207,7 +2207,6 @@ function SplineGen._track(self: Gen): Spline.Section?
 	-- the run is a long straight); none clear, the best turning at `StraightBreak` or tighter,
 	-- else the best of the rest
 	local guard = if self.held then self.straight else nil
-	local run = self.held or 0
 	local function consider(kt: number, hold: number, radius: number?)
 		local knots = curvatureKnots(k0, kt, nil, hold)
 		if not knots then
@@ -2245,7 +2244,7 @@ function SplineGen._track(self: Gen): Spline.Section?
 		if project then
 			score += R.TrackProjectCost * headedOff(ex, ez, ye, knots[#knots - 1])
 		end
-		local fits = if guard then Straights.fits(guard, run, yaw0, k0, knots) else true
+		local fits = if guard then Straights.fits(guard, self.spline.length, yaw0, k0, knots) else true
 		table.insert(options, { score = score, knots = knots, kt = kt, radius = radius, g = nil :: { number }?, fits = fits })
 	end
 	for _, hold in R.TrackHolds do
