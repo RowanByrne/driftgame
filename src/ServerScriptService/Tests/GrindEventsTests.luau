@@ -224,6 +224,27 @@ local function dir(yaw: number): Vector3
 	return Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 end
 
+-- WHERE THE TAIL-INTO-THE-RAIL DRIVES START (DR-10): the car's corner nearest the rail
+-- `RAIL_CLEAR` studs short of its face, so the first touch is the drive's own. They used to start
+-- at `half - 4`, which put the tail 1.4 studs INSIDE the rail; that only ever made sense because
+-- the old collision then held the car astride the rail (features/mountain-road.md "Crashing into
+-- a K-rail"). The lateral offset, across the road at `s0`, of a car there facing `yaw`.
+local RAIL_CLEAR = 0.5
+local function railStartD(sp, D, half: number, s0: number, side: number, yaw: number): number
+	local roadYaw = sp:yawAt(s0)
+	local rx, rz = math.cos(roadYaw), -math.sin(roadYaw)
+	local fwd = dir(yaw)
+	local right = Vector3.new(math.cos(yaw), 0, -math.sin(yaw))
+	local reach = 0
+	for _, a in { 1, -1 } do
+		for _, b in { 1, -1 } do
+			local c = right * (D.BodyWidth * 0.5 * a) + fwd * (D.BodyLength * 0.5 * b)
+			reach = math.max(reach, side * (c.X * rx + c.Z * rz))
+		end
+	end
+	return side * (half - RAIL_CLEAR - reach)
+end
+
 -- The digest's driver: RunTests' autopilot down the road, but aimed at the tarmac's very edge
 -- on the outside of bends, with a weave on the finger, so it meets rails and slides. FROZEN:
 -- the digest is compared across commits, so it must drive exactly the same.
@@ -490,7 +511,8 @@ function Tests.digest(_self, wrap)
 			local s0 = rail.a + 15
 			local y0 = sp:yawAt(s0)
 			local side = rail.side
-			local runner = start(s0, side * (half - 4), y0 + side * math.rad(20), dir(y0 - side * math.rad(6)) * 70)
+			local yaw = y0 + side * math.rad(20)
+			local runner = start(s0, railStartD(sp, D, half, s0, side, yaw), yaw, dir(y0 - side * math.rad(6)) * 70)
 			local steer = steerFor(-side * k * rateK)
 			run(`rail{ri}/k{k}`, runner, w, 2.5, function()
 				return { steer = steer, handbrake = false }
@@ -885,8 +907,9 @@ function Tests.run(which, ...)
 					local s0 = rail.a + 15
 					local y0 = sp:yawAt(s0)
 					local side = rail.side
-					local x, y, z = sp:surfaceXYZ(s0, side * (half - 4))
-					local runner = Sim.newRunner(CFrame.new(x, y + D.RideHeight, z) * CFrame.Angles(0, y0 + side * math.rad(20), 0))
+					local yaw = y0 + side * math.rad(20)
+					local x, y, z = sp:surfaceXYZ(s0, railStartD(sp, D, half, s0, side, yaw))
+					local runner = Sim.newRunner(CFrame.new(x, y + D.RideHeight, z) * CFrame.Angles(0, yaw, 0))
 					runner.state.velocity = dir(y0 - side * math.rad(6)) * 70
 					runner.state.time = 10
 					local steer = math.clamp(-side * k, -1, 1) -- as digest's rail drives
@@ -999,8 +1022,9 @@ function Tests.run(which, ...)
 					local s0 = rail.a + 15
 					local y0 = sp:yawAt(s0)
 					local side = rail.side
-					local x, y, z = sp:surfaceXYZ(s0, side * (half - 4))
-					local runner = Sim.newRunner(CFrame.new(x, y + D.RideHeight, z) * CFrame.Angles(0, y0 + side * math.rad(20), 0))
+					local yaw = y0 + side * math.rad(20)
+					local x, y, z = sp:surfaceXYZ(s0, railStartD(sp, D, half, s0, side, yaw))
+					local runner = Sim.newRunner(CFrame.new(x, y + D.RideHeight, z) * CFrame.Angles(0, yaw, 0))
 					runner.state.velocity = dir(y0 - side * math.rad(6)) * 70
 					runner.state.time = 10
 					local steer = math.clamp(-side * k, -1, 1) -- as digest's rail drives
