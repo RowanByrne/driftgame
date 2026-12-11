@@ -43,6 +43,9 @@ local CUT_STEP = 16 -- studs
 -- (what other numbers would count, for `variants`: {length, band})
 local VARIANTS = { { 300, 10 }, { 400, 5 }, { 400, 10 }, { 400, 15 }, { 600, 10 }, { 800, 10 } }
 
+-- what a planned turn laid
+local PLANNED = { hairpin = true, ["tight hairpin"] = true, straighten = true }
+
 -- the stretch a random section was laid in, by the plan item's `what`
 local STRETCH = {
 	pass = "run to the pass",
@@ -252,7 +255,7 @@ function Tests.measure(_, gen, laid, opts)
 		return mix, fallback
 	end
 	local list = {}
-	local perPhase, phases = {}, {}
+	local perPhase, ownPhase, phases = {}, {}, {}
 	local longest = 0
 	for _, w in straights(S, Y, minLen, band) do
 		local s0, s1 = S[w[1]], S[w[2]]
@@ -271,22 +274,32 @@ function Tests.measure(_, gen, laid, opts)
 			fallback = fallback,
 		}
 		st.excused = st.recorded or st.fallback
+		-- (mostly a planned turn's own road: a hairpin's run out, a tight hairpin's legs, which the
+		-- guard never holds to turning)
+		st.hairpin = PLANNED[mix[1][1]] == true and mix[1][2] >= 0.5
 		table.insert(list, st)
 		longest = math.max(longest, st.len)
 		if not st.excused then
 			if not perPhase[st.phase] then
 				perPhase[st.phase] = 0
+				ownPhase[st.phase] = 0
 				table.insert(phases, st.phase)
 			end
 			perPhase[st.phase] += 1
+			if not st.hairpin then
+				ownPhase[st.phase] += 1
+			end
 		end
 	end
-	local most, over, onClimbs, onDescents = 0, 0, 0, 0
+	local most, over, onClimbs, onDescents, overOwn = 0, 0, 0, 0, 0
 	for _, key in phases do
 		local n = perPhase[key]
 		most = math.max(most, n)
 		if n > allowed then
 			over += 1
+		end
+		if ownPhase[key] > allowed then
+			overOwn += 1
 		end
 		if key % 2 == 1 then
 			onClimbs += n
@@ -352,6 +365,7 @@ function Tests.measure(_, gen, laid, opts)
 		onDescents = onDescents,
 		most = most,
 		over = over,
+		overOwn = overOwn,
 		phases = #allPhases,
 		longest = longest,
 		flicks = flicks,
@@ -404,6 +418,7 @@ function Tests.road(_, opts)
 		onDescents = 0,
 		most = 0,
 		over = 0,
+		overOwn = 0,
 		phases = 0,
 		longest = 0,
 		flicks = 0,
@@ -417,6 +432,7 @@ function Tests.road(_, opts)
 		bySource = {},
 		sources = {},
 		guarded = 0,
+		fallbacks = 0,
 	}
 	for _, job in jobs do
 		local gen, laid, ms = Tests.lay(nil, job[1], job[2], opts and opts.SplineGen)
@@ -434,6 +450,7 @@ function Tests.road(_, opts)
 			tot.onDescents += m.onDescents
 			tot.most = math.max(tot.most, m.most)
 			tot.over += m.over
+			tot.overOwn += m.overOwn
 			tot.phases += m.phases
 			tot.longest = math.max(tot.longest, m.longest)
 			tot.flicks += m.flicks
@@ -447,6 +464,7 @@ function Tests.road(_, opts)
 			tot.stalls += if st.stalled then 1 else 0
 			tot.worstMs = math.max(tot.worstMs, st.worstMs)
 			tot.guarded += st.guarded or 0
+			tot.fallbacks += st.guardFallbacks or 0
 			for _, s in m.straights do
 				if not s.recorded then
 					local what = s.mix[1][1]
@@ -466,7 +484,7 @@ function Tests.road(_, opts)
 			end
 			table.insert(
 				each,
-				`{fmt(s.s0 / 1000, 1)}k {fmt(s.len)} ({phaseName(s.phase)}{if s.valley then ", valley floor" else ""}, grade {fmt(100 * s.grade, 1)}%{if s.recorded then ", RECORDED" elseif s.fallback then ", FALLBACK" else ""}: {table.concat(mix, ", ")})`
+				`{fmt(s.s0 / 1000, 1)}k {fmt(s.len)} ({phaseName(s.phase)}{if s.valley then ", valley floor" else ""}, grade {fmt(100 * s.grade, 1)}%{if s.recorded then ", RECORDED" elseif s.fallback then ", FALLBACK" elseif s.hairpin then ", PLANNED" else ""}: {table.concat(mix, ", ")})`
 			)
 		end
 		local variants = ""
@@ -479,7 +497,7 @@ function Tests.road(_, opts)
 		end
 		table.insert(
 			lines,
-			`seed {m.name}: {fmt(m.length)} studs{if st.stalled then " STALLED" else ""} in {fmt(ms)} ms (worst step {fmt(st.worstMs, 1)}) | long straights {#m.straights}, counted {m.counted} (climbs {m.onClimbs}, descents {m.onDescents}; most in one {m.most}, over the limit {m.over} of {m.phases}), longest {fmt(m.longest)} | flicks {fmt(1000 * m.flicks / math.max(m.generated, 1), 2)}/1000 | walled climbs {m.walls[1]}, descents {m.walls[0]} | cut {fmt(math.max(m.cut[0], m.cut[1]))}, fill {fmt(math.max(m.fill[0], m.fill[1]))} | escapes {m.escapes}, rescues {m.rescues}, guarded {st.guarded or 0} | {m.fingerprint}{variants}`
+			`seed {m.name}: {fmt(m.length)} studs{if st.stalled then " STALLED" else ""} in {fmt(ms)} ms (worst step {fmt(st.worstMs, 1)}) | long straights {#m.straights}, counted {m.counted} (climbs {m.onClimbs}, descents {m.onDescents}; most in one {m.most}, over the limit {m.over} of {m.phases}, {m.overOwn} not counting planned turns' own), longest {fmt(m.longest)} | flicks {fmt(1000 * m.flicks / math.max(m.generated, 1), 2)}/1000 | walled climbs {m.walls[1]}, descents {m.walls[0]} | cut {fmt(math.max(m.cut[0], m.cut[1]))}, fill {fmt(math.max(m.fill[0], m.fill[1]))} | escapes {m.escapes}, rescues {m.rescues}, guarded {st.guarded or 0} (fallbacks {st.guardFallbacks or 0}) | {m.fingerprint}{variants}`
 		)
 		table.insert(lines, "    " .. (if #each > 0 then table.concat(each, "; ") else "none"))
 		task.wait()
@@ -493,7 +511,7 @@ function Tests.road(_, opts)
 	end
 	table.insert(
 		lines,
-		`ALL ({#seeds} roads): {fmt(tot.length)} studs, {tot.stalls} stalled | long straights {tot.straights}, counted {tot.counted} (climbs {tot.onClimbs}, descents {tot.onDescents}) over {tot.phases} climbs and descents; most in one {tot.most}, over the limit {tot.over}; longest {fmt(tot.longest)} | laid by: {table.concat(src, ", ")} | flicks {fmt(1000 * tot.flicks / math.max(tot.generated, 1), 2)}/1000 | walled climbs {tot.walls[1]}, descents {tot.walls[0]} | deepest cut climbs {fmt(tot.cut[1])}, descents {fmt(tot.cut[0])}; highest fill climbs {fmt(tot.fill[1])}, descents {fmt(tot.fill[0])} | escapes {tot.escapes}, rescues {tot.rescues}, guarded {tot.guarded} | worst step {fmt(tot.worstMs, 1)} ms`
+		`ALL ({#seeds} roads): {fmt(tot.length)} studs, {tot.stalls} stalled | long straights {tot.straights}, counted {tot.counted} (climbs {tot.onClimbs}, descents {tot.onDescents}) over {tot.phases} climbs and descents; most in one {tot.most}, over the limit {tot.over} ({tot.overOwn} not counting planned turns' own); longest {fmt(tot.longest)} | laid by: {table.concat(src, ", ")} | flicks {fmt(1000 * tot.flicks / math.max(tot.generated, 1), 2)}/1000 | walled climbs {tot.walls[1]}, descents {tot.walls[0]} | deepest cut climbs {fmt(tot.cut[1])}, descents {fmt(tot.cut[0])}; highest fill climbs {fmt(tot.fill[1])}, descents {fmt(tot.fill[0])} | escapes {tot.escapes}, rescues {tot.rescues}, guarded {tot.guarded} (fallbacks {tot.fallbacks}) | worst step {fmt(tot.worstMs, 1)} ms`
 	)
 	return { lines = lines, totals = tot, roads = roads, text = table.concat(lines, "\n") }
 end

@@ -327,4 +327,19 @@ return {
 	ClimbDirectCut = math.huge, -- studs
 	ClimbDirectFill = math.huge, -- studs
 	ClimbTrackOffCost = 2, -- along a climb's leg, a stud off the hillside past `TrackOffTol` (`TrackOffCost`)
+	-- ONE LONG STRAIGHT A CLIMB OR DESCENT (features/road-shape.md, DECISIONS.md 2026-12-11; the
+	-- user: "avoid those long straights that can form from happening more than 1 time per
+	-- climb/descent"). A run of `LongStraight` studs whose heading stays within `StraightBand`
+	-- (its most-left to its most-right) is a long straight, and each climb and each descent may
+	-- have `StraightAllowed`, the first that form. After that, a run `StraightGuard` long takes
+	-- for its next section only one turning at `StraightBreak` or tighter: along a leg its
+	-- straight and gentle options are left out (and of the rest, one leaving the run's band if any
+	-- does), and a random straight is skipped. Planned hairpins, escapes and rescues are never held
+	-- to it (`Road/SplineStraights`). false: the road as it was, exactly
+	StraightCap = true,
+	LongStraight = 400, -- studs
+	StraightBand = 10, -- degrees
+	StraightGuard = 250, -- studs
+	StraightBreak = 600, -- studs
+	StraightAllowed = 1,
 }

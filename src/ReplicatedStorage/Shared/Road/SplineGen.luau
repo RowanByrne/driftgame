@@ -51,6 +51,7 @@ local ContourRoute = require(script.Parent.SplineContourRoute)
 local Gorge = require(script.Parent.SplineContourGorge)
 local Traverse = require(script.Parent.SplineContourTraverse)
 local TightHairpin = require(script.Parent.TightHairpin)
+local Straights = require(script.Parent.SplineStraights)
 
 local SplineGen = {}
 SplineGen.__index = SplineGen
@@ -88,6 +89,10 @@ export type Stats = {
 	tightWhy: { [string]: number }, -- why, by reason
 	tightTurns: { number }, -- degrees each turnaround tried asked for (a half turn is 180)
 	tightNotes: { string }, -- what refused each one that got as far as the mountain
+	-- ONE LONG STRAIGHT A CLIMB OR DESCENT (`Range.StraightCap`, features/road-shape.md)
+	straights: number, -- long straights counted
+	guarded: number, -- sections chosen under the guard (held to turning)
+	guardFallbacks: number, -- ...of which the escape or a rescue, laid as nothing else fitted
 }
 
 -- One step of the plan: a STRETCH of random sections kept within `limit` of `aim` for
@@ -195,6 +200,11 @@ export type Gen = typeof(setmetatable(
 		-- THE RANGE (T-238): the pass the road heads for, on the ridge ahead, and which way
 		-- the planned stretches go to reach it
 		target: { x: number, z: number, y: number, k: number }?,
+		-- ONE LONG STRAIGHT A CLIMB OR DESCENT (`Range.StraightCap`): the road's long straights,
+		-- counted as it is laid (nil with the switch off), and whether the section being chosen is
+		-- held to turning
+		straight: Straights.Tracker?,
+		guarded: boolean?,
 	},
 	SplineGen
 ))
@@ -283,6 +293,7 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 		runoff = { [-1] = Config.Spline.Terrain.StartRunoff, [1] = Config.Spline.Terrain.StartRunoff },
 		clearance = clear,
 		separation = sep,
+		straight = if Config.Range.StraightCap then Straights.new() else nil,
 		stats = {
 			sections = 0,
 			tries = 0,
@@ -315,6 +326,9 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 			tightWhy = {},
 			tightTurns = {},
 			tightNotes = {},
+			straights = 0,
+			guarded = 0,
+			guardFallbacks = 0,
 		},
 	}, SplineGen)
 	if ground.range.basins then
@@ -749,6 +763,13 @@ function SplineGen._commit(self: Gen, sec: Spline.Section)
 	table.insert(self.sections, sec)
 	local st = self.stats
 	st.sections += 1
+	-- the road's long straights, counted as it is laid (features/road-shape.md)
+	if self.straight then
+		local x, z = self.spline:tip()
+		if Straights.laid(self.straight, self.spline, Straights.phase(self.ground.range, x, z)) then
+			st.straights += 1
+		end
+	end
 	local tag = sec.tag or "?"
 	st.kinds[tag] = (st.kinds[tag] or 0) + 1
 end
@@ -1680,7 +1701,10 @@ function SplineGen._contour(self: Gen, original: Spline.Section): Spline.Section
 			best, bestK, bestRadius, bestScore = knots, kt, radius, score
 		end
 	end
-	try((curvatureKnots(k0, 0, nil, R.FollowStraight)), 0, nil)
+	-- (held to turning, features/road-shape.md: no straight)
+	if not self.guarded then
+		try((curvatureKnots(k0, 0, nil, R.FollowStraight)), 0, nil)
+	end
 	for _, degrees in R.ContourTurns do
 		for _, radius in R.ContourRadii do
 			for dir = -1, 1, 2 do
@@ -1712,7 +1736,12 @@ function SplineGen._candidate(self: Gen): (Spline.Section?, string?, number?, nu
 	local rel = wrap(yaw0 - self.aim)
 
 	local kt: number, knots: { number }?, len: number, radius: number?, tag: string
-	if self.lastWasBend and rng:NextNumber() < C.StraightChance then
+	local straight = self.lastWasBend and rng:NextNumber() < C.StraightChance
+	-- (held to turning, features/road-shape.md: the straight is skipped for a bend)
+	if straight and self.guarded then
+		straight = false
+	end
+	if straight then
 		local lo, hi = C.StraightLength[1], C.StraightLength[2]
 		kt = 0
 		knots, len = curvatureKnots(k0, 0, nil, lo + (hi - lo) * rng:NextNumber())
@@ -2097,7 +2126,10 @@ function SplineGen._follow(self: Gen, nearest: Spline.Section?, nearOff: number?
 		}
 		bestScore = cost
 	end
-	try((curvatureKnots(k0, 0, nil, R.FollowStraight)), 0, nil)
+	-- (held to turning, features/road-shape.md: no straight)
+	if not self.guarded then
+		try((curvatureKnots(k0, 0, nil, R.FollowStraight)), 0, nil)
+	end
 	for _, deg in R.FollowTurns do
 		for _, dir in { 1, -1 } do
 			for _, radius in R.FollowRadii do
@@ -2133,12 +2165,13 @@ end
 -- held for each of `TrackHolds`, is judged where it ends: how far off the leg, how far its
 -- heading is from a point `TraverseLook` on along the leg, and how sharply it still turns.
 -- The best that is clear of old road with room for its escape is laid; nil when none is.
+type TrackOption = { score: number, knots: { number }, kt: number, radius: number?, g: { number }?, leaves: boolean }
 function SplineGen._track(self: Gen): Spline.Section?
 	local C, R = Config.Spline, Config.Range
 	local leg = self.leg :: Traverse.Leg
 	local r = self.ground.range
 	local x0, z0, yaw0, k0, g0, b0, y0 = self.spline:tip()
-	local options = {}
+	local options: { TrackOption } = {}
 	-- (the weave swings the road up and down the face, so off the hillside by about the face's
 	-- fall over the swing: on steep ground it swings no further than `TraverseWeaveOff` would
 	-- take it, T-337)
@@ -2158,7 +2191,14 @@ function SplineGen._track(self: Gen): Spline.Section?
 		return math.max(0, pmiss - (if self.weave then swing * self.weave.amp else 0))
 	end
 	local project = R.TrackProjectCost > 0 and not leg.climb and headedOff(x0, z0, yaw0, 0) > R.TrackProjectGate
+	-- HELD TO TURNING (features/road-shape.md): no straight and nothing gentler than
+	-- `StraightBreak`; of the rest, the best that takes the road out of the run's band if one is
+	-- clear (a bend that keeps within it is still the straight), else the best of the others
+	local guard = if self.guarded then self.straight else nil
 	local function consider(kt: number, hold: number, radius: number?)
+		if guard and math.abs(kt) < 1 / R.StraightBreak - 1e-12 then
+			return
+		end
 		local knots = curvatureKnots(k0, kt, nil, hold)
 		if not knots then
 			return
@@ -2195,7 +2235,8 @@ function SplineGen._track(self: Gen): Spline.Section?
 		if project then
 			score += R.TrackProjectCost * headedOff(ex, ez, ye, knots[#knots - 1])
 		end
-		table.insert(options, { score = score, knots = knots, kt = kt, radius = radius, g = nil :: { number }? })
+		local leaves = if guard then Straights.leaves(guard, yaw0, ye) else false
+		table.insert(options, { score = score, knots = knots, kt = kt, radius = radius, g = nil :: { number }?, leaves = leaves })
 	end
 	for _, hold in R.TrackHolds do
 		consider(0, hold, nil)
@@ -2204,35 +2245,51 @@ function SplineGen._track(self: Gen): Spline.Section?
 			consider(-1 / radius, hold, radius)
 		end
 	end
-	table.sort(options, function(a, b)
-		return a.score < b.score
-	end)
-	-- (and the best few, how far off the hillside each leaves the road, past `TrackOffTol`:
-	-- the grade is worked out only for these, as it costs as much again as the rest)
-	for i = 1, math.min(R.TrackOffCheck, #options) do
-		local o = options[i]
-		local g, off = self:_followGrade(o.knots, g0, y0)
-		o.g = g
-		o.score += (if leg.climb then R.ClimbTrackOffCost else R.TrackOffCost) * math.max(0, off - R.TrackOffTol)
-	end
-	table.sort(options, function(a, b)
-		return a.score < b.score
-	end)
-	for _, o in options do
-		if self:_exitClear(o.knots, o.kt) then
-			local kn = o.knots
-			local len = kn[#kn - 1]
-			self.stats.tracked += 1
-			return {
-				k = kn,
-				len = len,
-				g = o.g or (self:_followGrade(kn, g0, y0)),
-				b = pickBank(o.kt, o.radius, b0, math.min(transition(k0, o.kt), len), len, false),
-				tag = if not o.radius then "Straight" elseif o.radius < 95 then "Hairpin" elseif o.radius <= 340 then "Medium" else "Sweeper",
-			}
+	local function best(list: { TrackOption }): TrackOption?
+		table.sort(list, function(a, b)
+			return a.score < b.score
+		end)
+		-- (and the best few, how far off the hillside each leaves the road, past `TrackOffTol`:
+		-- the grade is worked out only for these, as it costs as much again as the rest)
+		for i = 1, math.min(R.TrackOffCheck, #list) do
+			local o = list[i]
+			local g, off = self:_followGrade(o.knots, g0, y0)
+			o.g = g
+			o.score += (if leg.climb then R.ClimbTrackOffCost else R.TrackOffCost) * math.max(0, off - R.TrackOffTol)
 		end
+		table.sort(list, function(a, b)
+			return a.score < b.score
+		end)
+		for _, o in list do
+			if self:_exitClear(o.knots, o.kt) then
+				return o
+			end
+		end
+		return nil
 	end
-	return nil
+	local o: TrackOption?
+	if guard then
+		local leaving: { TrackOption }, rest: { TrackOption } = {}, {}
+		for _, opt in options do
+			table.insert(if opt.leaves then leaving else rest, opt)
+		end
+		o = best(leaving) or best(rest)
+	else
+		o = best(options)
+	end
+	if not o then
+		return nil
+	end
+	local kn = o.knots
+	local len = kn[#kn - 1]
+	self.stats.tracked += 1
+	return {
+		k = kn,
+		len = len,
+		g = o.g or (self:_followGrade(kn, g0, y0)),
+		b = pickBank(o.kt, o.radius, b0, math.min(transition(k0, o.kt), len), len, false),
+		tag = if not o.radius then "Straight" elseif o.radius < 95 then "Hairpin" elseif o.radius <= 340 then "Medium" else "Sweeper",
+	}
 end
 
 -- Detached tables prevent speculative append/terrain choices from touching live state.
@@ -2736,6 +2793,12 @@ function SplineGen.step(self: Gen): Spline.Section?
 	local C = Config.Spline
 	local sec: Spline.Section? = nil
 	local planned = false
+	-- HELD TO TURNING (features/road-shape.md): this climb's or descent's long straight is used
+	-- and the run has reached `StraightGuard`, so the section chosen next turns (a planned turn,
+	-- the escape and a rescue are laid as ever)
+	local tracker = self.straight
+	self.guarded = if tracker then Straights.guarded(tracker) else nil
+	local fallback = false
 	-- once the road has crossed the ridge it was heading for (T-238), what was planned to reach
 	-- that pass is dropped and the way to the next one planned
 	if self.target then
@@ -2848,6 +2911,7 @@ function SplineGen.step(self: Gen): Spline.Section?
 		st.offGroundLaid += 1
 	end
 	if not sec then
+		fallback = true
 		-- the escape: checked when the section before this one was accepted
 		local sp = self.spline
 		local _, _, _, k0, g0, b0, y0 = sp:tip()
@@ -2890,6 +2954,12 @@ function SplineGen.step(self: Gen): Spline.Section?
 	end
 	local chosen = if planned or tracked then sec :: Spline.Section else self:_contour(sec :: Spline.Section)
 	lay(self, chosen, t0)
+	if self.guarded and not planned then
+		st.guarded += 1
+		if fallback then
+			st.guardFallbacks += 1
+		end
+	end
 	-- a random section counts toward the stretch it was laid in
 	local head = self.plan[1]
 	if not planned and head and not head.turn then
