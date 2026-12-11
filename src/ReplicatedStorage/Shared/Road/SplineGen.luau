@@ -1007,7 +1007,9 @@ end
 function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number]: number }, P: DropReading?): Drops
 	local T = Config.Spline.Terrain
 	local R = P or plannerReading()
-	local half = Config.Road.Width * 0.5
+	-- the tarmac's edge (DR-8): the section's own width once it has one (the dressing reads
+	-- it), else the width the road has reached, which a section with none holds
+	local w0 = self.spline:widthAt(self.spline.length)
 	local f = self.ground
 	local len = sec.len
 	local n = math.max(1, math.ceil(len / R.Sample - 1e-9))
@@ -1033,6 +1035,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		local y = yawAlong(y0, g0, sec.g, u) -- (the height is the grade's integral, as the yaw is the curvature's)
 		local tb = math.tan(knotAlong(b0, sec.b, u))
 		local rx, rz = math.cos(yaw), -math.sin(yaw)
+		local half = (if sec.wd then knotAlong(w0, sec.wd, u) else w0) * 0.5
 		for _, side in { -1, 1 } do
 			local w = knotAlong(startRun[side], (if side < 0 then sec.rl else sec.rr) :: { number }, u)
 			local inside = k ~= 0 and (k > 0) == (side < 0)
@@ -1062,7 +1065,7 @@ end
 function SplineGen.dropBeside(sp: Spline.Spline, s: number, side: number, P: DropReading?): (number, number?, number?, number?)
 	local T = Config.Spline.Terrain
 	local R = P or plannerReading()
-	local half = Config.Road.Width * 0.5
+	local half = sp:halfAt(s) -- (the tarmac's edge there, DR-8)
 	local k = sp:curvatureAt(s)
 	local w = sp:runoffAt(s, side)
 	local inside = k ~= 0 and (k > 0) == (side < 0)
@@ -2329,9 +2332,13 @@ function SplineGen._fitTurn(self: Gen, sec: Spline.Section, item: Item)
 	preview.trng=self.trng:Clone(); preview.grng=self.grng:Clone()
 	preview.xrng=self.xrng:Clone(); preview.crng=self.crng:Clone()
 	preview.dress=nil -- the preview is the road only: nothing is dressed (T-327)
+	-- its width too (DR-8), from copies of the width's own stream and aim, so the preview is
+	-- as wide as the road the commit lays
+	preview.wrd=self.wrd:Clone(); preview.widthStretch=table.clone(self.widthStretch)
 	local proposed=copyTables(sec)
 	preview:_terrain(proposed)
 	preview:_carve(proposed)
+	preview:_width(proposed)
 	preview.spline:append(proposed)
 	return SplineTurnFit.measure(preview.spline,self.spline.length,preview.spline.length)
 end

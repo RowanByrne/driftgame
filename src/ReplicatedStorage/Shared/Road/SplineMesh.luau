@@ -1650,6 +1650,8 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 				while stop - a > 0.05 do
 					local k = math.abs(spline:curvatureAt(a))
 					local kEdge = k / math.max(0.2, 1 - k * spline:halfAt(a)) -- the tighter, inside edge
+					-- (and where the road's width is easing, DR-8, the edge bends by that too)
+					kEdge += math.abs(spline:halfSlopeAt(a + 1) - spline:halfSlopeAt(a - 1)) * 0.5
 					local step = if kEdge > 1e-6 then math.clamp(math.sqrt(8 * T.KRailChordTolerance / kEdge), 2, T.KRailStep) else T.KRailStep
 					local b = math.min(a + step, stop)
 					if stop - b < 1 then
