@@ -273,6 +273,31 @@ then held the car:
   (`WallBounce`). The wall's scrub now takes the body's vertical speed too, as it always took the
   car's in the air. A graze, or a tail laid on a rail to grind it, slides along as before.
 
+**Measured (DR-Lane1, seed 2024's first four runs of rail, `RailCrashTests` `measure`: 1 104
+drives, hits at 8 to 85 degrees and 40 to 180 studs/s with the nose straight or 40 degrees out
+and the finger still or turning, and drives into both ends of each run):**
+
+| | Before | After |
+|---|---|---|
+| Drives that left the car in a rail | 197 | **0** |
+| Deepest the car's box got past a rail's face | 8.7 studs | never (0.04 short) |
+| Deepest a run's end got inside the car | 3.2 studs | never |
+| Square on at 141 studs/s, a tenth of a second later | 1.5 studs/s still into the rail | 26 studs/s away from it |
+| Square on at 141 studs/s, a quarter second later | 0 studs/s | 15 studs/s |
+| 8 degrees at 143 studs/s, a quarter second later | 123 studs/s | 123 studs/s |
+
+(Before is the same drives measured by the test's first version, which also counted a car over a
+rail's top as in it.) Three seconds after every drive, driven off, none was in a rail, through one
+or crawling beside one. Live in the lane, the car driven into real rails at 30 to 80 degrees stopped 0.04 to 0.12
+studs short of the face.
+
+**The grind is unchanged:** GrindEventsTests' tail-into-the-rail drives, started with the tail
+clear of the rail, give the same 224 contacts and the same twelve end speeds before and after.
+Its check "the grace reads a held contact as continuous" (95% of short gaps bridged by
+`WallContactGrace`) fails now at 86.5%: its drives start with the tail 1.4 studs inside the rail,
+and before the fix that car sat astride the rail rattling (873 contacts, up to 4.4 studs past the
+face), which is what made 95%. A real grind bridges 84 to 87% before and after.
+
 ### Drawing it
 
 - **Still within eight meshes.** A client may hold only eight `EditableMesh`es and the road uses
