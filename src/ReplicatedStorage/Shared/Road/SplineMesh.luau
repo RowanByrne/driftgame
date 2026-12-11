@@ -114,7 +114,11 @@ function SplineMesh.sections(spline: Spline.Spline, s0: number, s1: number, opts
 	local tol = o.tolerance or M.Tolerance
 	local maxStep = o.maxStep or M.MaxStep
 	local minStep = o.minStep or M.MinStep
-	local half = spline:widestIn(s0, s1) * 0.5 -- (the width eases along the road, DR-8)
+	-- (at the NORMAL width's kerbs, though the width eases along the road, DR-8: measured at the
+	-- widest, a wide stretch's bends were cut finer and its heaviest chunk went 2% over the
+	-- mesh budget's spare room; at 6 studs further out the surface stands off at most 6% more
+	-- than `Tolerance` on the tightest bend)
+	local half = Config.Road.Width * 0.5
 	local out = { s0 }
 	local s = s0
 	local function off(a: number, b: number, d: number): number
