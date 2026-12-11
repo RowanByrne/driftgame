@@ -291,12 +291,13 @@ rail's top as in it.) Three seconds after every drive, driven off, none was in a
 or crawling beside one. Live in the lane, the car driven into real rails at 30 to 80 degrees stopped 0.04 to 0.12
 studs short of the face.
 
-**The grind is unchanged:** GrindEventsTests' tail-into-the-rail drives, started with the tail
-clear of the rail, give the same 224 contacts and the same twelve end speeds before and after.
-Its check "the grace reads a held contact as continuous" (95% of short gaps bridged by
-`WallContactGrace`) fails now at 86.5%: its drives start with the tail 1.4 studs inside the rail,
-and before the fix that car sat astride the rail rattling (873 contacts, up to 4.4 studs past the
-face), which is what made 95%. A real grind bridges 84 to 87% before and after.
+**The grind is unchanged.** GrindEventsTests' tail-into-the-rail drives used to start with the
+tail 1.4 studs inside the rail, where the old collision held the car astride it, rattling (873
+contact steps, up to 4.4 studs past the face); that is what made its check "the grace reads a held
+contact as continuous" reach 95%. They now start with the tail half a stud clear
+(`railStartD`), and the code from before DR-10 and after it drive them the same: 221 contact
+steps, 84.1% of short gaps bridged by `WallContactGrace`, the same twelve end speeds. The check
+asks for 80% now; `WallContactGrace` and the grind's tuning are untouched.
 
 ### Drawing it
 

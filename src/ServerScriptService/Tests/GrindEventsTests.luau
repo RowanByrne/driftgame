@@ -966,7 +966,15 @@ function Tests.run(which, ...)
 			)
 			-- A HELD CONTACT is one whose gaps are shorter than the grind's own grace: longer, the
 			-- car has come off the rail and come back. Of those gaps, how many the model's grace
-			-- bridges, so the contact reads as unbroken
+			-- bridges, so the contact reads as unbroken.
+			--
+			-- AT LEAST `BRIDGED`, AND IT WAS 95% UNTIL DR-10. That was measured on drives that
+			-- started with the tail 1.4 studs inside the rail, where the old collision held the car
+			-- astride it, rattling: 873 contact steps, up to 4.4 studs past the face. Started clear
+			-- of the rail (`railStartD`), a real grind bridges 84.1% with the collision as it was
+			-- before DR-10, and the same after it: the drives are identical. `WallContactGrace` is
+			-- untouched; this is the number a real grind gives it.
+			local BRIDGED = 0.8
 			local held, bridged = 0, 0
 			for _, g in gaps do
 				if g * D.FixedStep <= B.Grace then
@@ -981,7 +989,7 @@ function Tests.run(which, ...)
 			end
 			check(
 				`the grace ({D.WallContactGrace} s) reads a held contact as continuous`,
-				held > 0 and bridged / held >= 0.95,
+				held > 0 and bridged / held >= BRIDGED,
 				`{#gaps} gaps between contact steps, in steps of 1/120 s: half within {pct(0.5)}, 90% within {pct(0.9)}, 95% within {pct(0.95)}, 99% within {pct(0.99)}, the longest {gapMax}; of the {held} under the grind's grace ({B.Grace} s), {bridged} ({fmt(100 * bridged / math.max(held, 1), 1)}%) bridged; between each drive's first and last contact {fmt(100 * touchSteps / math.max(span, 1), 1)}% of steps read as touching (the rest is the car off the rail)`
 			)
 		end
