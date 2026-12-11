@@ -178,8 +178,9 @@ export type Gen = typeof(setmetatable(
 		crng: Random, -- the carved apexes' own stream, so they move no other choice (T-182)
 		hrng: Random, -- the tight hairpins' own stream (T-333), so they move no other choice
 		wrng: Random, -- the descent legs' weave (T-337), its own stream
-		wrd: Random, -- the road's width (DR-8), its own stream, so it moves no other choice
-		widthStretch: { aim: number, left: number }, -- the width's stand-in aim, and studs left of it
+		-- the road's width (DR-8, `_width`): the aim, the s it holds to, and where the last tight
+		-- bend ended
+		widthMemo: { aim: number, holdTo: number, tightEnd: number },
 		-- the weave of the leg the road is on (T-337): how far either way, over what wave, from
 		-- what phase, and where along the leg it is gone by
 		weave: { amp: number, wave: number, phase: number, upTo: number }?,
@@ -201,9 +202,6 @@ export type Gen = typeof(setmetatable(
 	},
 	SplineGen
 ))
-
--- How long the stand-in width holds each aim (DR-8 step 1, `_width`): studs of road.
-local WIDTH_STRETCH = { 500, 1000 }
 
 local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
@@ -279,8 +277,7 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 		crng = Random.new((seed * 19 + 3089) % 2 ^ 31), -- not the groves' seed: a stream of its own
 		hrng = Random.new((seed * 23 + 4099) % 2 ^ 31),
 		wrng = Random.new((seed * 29 + 5101) % 2 ^ 31),
-		wrd = Random.new((seed * 31 + 6007) % 2 ^ 31),
-		widthStretch = { aim = Config.Road.Width, left = WIDTH_STRETCH[1] * 0.5 },
+		widthMemo = { aim = Config.Road.Width, holdTo = 0, tightEnd = -math.huge },
 		tightNext = 0,
 		tightLast = -math.huge,
 		-- the mountain starts on the side the uphill direction is on (with the fall line square
@@ -715,33 +712,67 @@ end
 -- THE ROAD'S WIDTH (DR-8, features/road-width.md): the width this section eases to, written
 -- into it as knots `wd`. It eases from the width the road has reached, toward an AIM, no
 -- faster than `Config.Road.WidthRate`, and holds there; a change too big for the section
--- carries on into the next. Its own random stream, the same two draws every section, so the
--- width moves no other choice: the curve, the mountainside and the dressing are the road
--- they were.
--- STEP 1's AIM IS A STAND-IN: stretches of `WIDTH_STRETCH` studs each narrow, normal or wide
--- at random, so the easing can be seen and driven. Where it narrows and widens by the road's
--- own character replaces it (the plan's step 2). A tight hairpin's own shape is laid for the
--- normal width, so it aims there.
+-- carries on into the next. It reads the section's curve and mountainside and nothing else
+-- reads it back, so the curve, the mountainside and the dressing are the road they were.
+--
+-- THE AIM IS THE ROAD'S OWN CHARACTER (the user: "it should get narrow where it makes sense,
+-- then get wider again", not squiggly):
+--   NARROW  a tight cliff edge (gravel and a rail above the drop, T-181), a carved apex (the
+--           rock to the tarmac's edge, T-182), or a twisty stretch: a tight bend (`WidthTwisty`
+--           radius or less) within `WidthTwistyGap` of the last one's end, so the first bend
+--           of a run of them is normal and the road closes in from the second on
+--   WIDE    a round hairpin (`WidthHairpin` radius or less, turning `WidthHairpinTurn`
+--           degrees or more), or an open sweeper (`WidthSweeper` radius or more)
+--   NORMAL  anything else
+-- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
+-- stretch never flickers; a new narrow or wide aim takes over at once. A tight hairpin's own
+-- shape is laid for the normal width, so it aims there (`TightHairpin.build`).
 function SplineGen._width(self: Gen, sec: Spline.Section)
 	local R = Config.Road
-	local w = self.wrd
-	local roll, span = w:NextNumber(), w:NextNumber()
+	local T = Config.Spline.Terrain
 	local len = sec.len
-	local stretch = self.widthStretch
-	stretch.left -= len
-	if sec.tag == "Start" then
-		stretch.aim, stretch.left = R.Width, WIDTH_STRETCH[1] * 0.5 -- a run starts on normal road
-	elseif stretch.left <= 0 then
-		local options = {}
-		for _, v in { R.WidthNarrow, R.Width, R.WidthWide } do
-			if v ~= stretch.aim then
-				table.insert(options, v)
+	local s0 = self.spline.length
+	local memo = self.widthMemo
+	-- the section's held bend and how far it turns
+	local _, _, _, k0 = self.spline:tip()
+	local kHeld = math.abs(bendCurvature(sec.k))
+	local radius = if kHeld > 1e-9 then 1 / kHeld else math.huge
+	local turn, kPrev, sPrev = 0, k0, 0
+	for j = 1, #sec.k, 2 do
+		turn += 0.5 * (kPrev + sec.k[j + 1]) * (sec.k[j] - sPrev)
+		kPrev, sPrev = sec.k[j + 1], sec.k[j]
+	end
+	turn = math.deg(math.abs(turn))
+	local carved = false
+	for _, knots in { sec.rl, sec.rr } do
+		for j = 2, #(knots or {}), 2 do
+			if math.abs((knots :: { number })[j] - T.CarvedGap) < 1e-6 then
+				carved = true
 			end
 		end
-		stretch.aim = options[math.clamp(math.floor(roll * #options) + 1, 1, #options)]
-		stretch.left = WIDTH_STRETCH[1] + (WIDTH_STRETCH[2] - WIDTH_STRETCH[1]) * span
 	end
-	local aim = if sec.th then R.Width else stretch.aim
+	local tightBend = sec.tag ~= "Start" and radius <= R.WidthTwisty
+	local want: number? = nil
+	if sec.tag == "Start" then
+		want = R.Width
+	elseif sec.th then
+		want = R.Width
+	elseif radius <= R.WidthHairpin and turn >= R.WidthHairpinTurn then
+		want = R.WidthWide
+	elseif sec.gl or carved or (tightBend and s0 - memo.tightEnd <= R.WidthTwistyGap) then
+		want = R.WidthNarrow
+	elseif radius >= R.WidthSweeper and radius < math.huge then
+		want = R.WidthWide
+	end
+	if tightBend then
+		memo.tightEnd = s0 + len
+	end
+	if want and (want ~= R.Width or sec.th or sec.tag == "Start") then
+		memo.aim, memo.holdTo = want, s0 + len + R.WidthHold
+	elseif s0 >= memo.holdTo then
+		memo.aim = R.Width
+	end
+	local aim = memo.aim
 	-- (in Studio, `workspace.__road_width_varies = false`: every road made from then on is the
 	-- normal width throughout, to compare with, and for the tests' before-and-after)
 	if RunService:IsStudio() and workspace:GetAttribute("__road_width_varies") == false then
@@ -2332,9 +2363,9 @@ function SplineGen._fitTurn(self: Gen, sec: Spline.Section, item: Item)
 	preview.trng=self.trng:Clone(); preview.grng=self.grng:Clone()
 	preview.xrng=self.xrng:Clone(); preview.crng=self.crng:Clone()
 	preview.dress=nil -- the preview is the road only: nothing is dressed (T-327)
-	-- its width too (DR-8), from copies of the width's own stream and aim, so the preview is
+	-- its width too (DR-8), from a copy of what the width remembers, so the preview is
 	-- as wide as the road the commit lays
-	preview.wrd=self.wrd:Clone(); preview.widthStretch=table.clone(self.widthStretch)
+	preview.widthMemo=table.clone(self.widthMemo)
 	local proposed=copyTables(sec)
 	preview:_terrain(proposed)
 	preview:_carve(proposed)

@@ -50,6 +50,15 @@ return {
 	-- (smoothstep is 1.5x this at its steepest). 0.08 is each edge leaning in or out about 2.3
 	-- degrees, 3.4 at most: 10 studs of change takes 125 studs of road
 	WidthRate = 0.08,
+	-- WHERE IT NARROWS AND WIDENS (DR-8 step 2, `SplineGen._width`): by the road's character.
+	-- Narrow on a tight cliff edge, a carved apex, or the second and later of a run of tight
+	-- bends; wide on a round hairpin and an open sweeper; normal anywhere else
+	WidthTwisty = 200, -- studs of radius: a bend this tight or tighter counts toward twisty
+	WidthTwistyGap = 250, -- studs from one tight bend's end to the next's start, at most
+	WidthHairpin = 100, -- studs of radius, at most, for a round hairpin...
+	WidthHairpinTurn = 120, -- ...turning this many degrees or more
+	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)
+	WidthHold = 200, -- studs a narrow or wide stretch holds past the section that set it
 	Thickness = 12, -- studs of slab under a parts copy of the road (`Road/SplineParts`)
 	SurfaceY = 0, -- world Y of the road's start
 
