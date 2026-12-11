@@ -19,9 +19,17 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
 
 1. **Width that eases smoothly along the road** (built): the width is one more eased track on the road's
    curve, sent with each section, and everything that reads the tarmac's edge reads it there. Where it
-   narrows is a STAND-IN: stretches of 500 to 1 000 studs, each narrow, normal or wide at random.
-2. **Narrow and wide where it fits the road:** the stand-in replaced by the road's own character (tight
-   cliff and twisty stretches narrow, open sweepers and round hairpins wide).
+   narrowed was a stand-in: stretches of 500 to 1 000 studs, each narrow, normal or wide at random.
+2. **Narrow and wide where it fits the road** (built, being measured): the stand-in replaced by the road's
+   own character (`SplineGen._width`):
+   - **narrow** on a tight cliff edge (gravel and a rail above the drop), a carved apex (rock to the
+     tarmac's edge), or a twisty stretch: a bend of radius 200 or less within 250 studs of the last
+     such bend's end, so a run of tight bends closes in from its second bend on
+   - **wide** on a round hairpin (radius 100 or less, turning 120 degrees or more) and an open sweeper
+     (radius 340 or more)
+   - **normal** anywhere else, and on a tight hairpin (its shape is laid for 50)
+   - a narrow or wide stretch holds 200 studs past the section that set it, so it never flickers. The
+     ease starts where the section does, so a hairpin widens through its entry.
 3. **Barriers, trees, map and scoring follow the width:** checked and finished (most already follow from
    step 1: the K-rails, trees, edge-line scoring in hairpins and the road map's search).
 4. **Tune the narrowest and widest with the user.**
