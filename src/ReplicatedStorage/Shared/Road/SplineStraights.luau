@@ -1,7 +1,7 @@
 --!strict
--- SplineStraights: the road's long straights, counted as `Road/SplineGen` lays it, and when
--- the guard is on (features/road-shape.md; DECISIONS.md 2026-12-11). Pure maths: no
--- instances. Used only while `Config.Range.StraightCap` is on.
+-- SplineStraights: the road's long straights, counted as `Road/SplineGen` lays it, and the
+-- guard that keeps a climb or descent to its allowed ones (features/road-shape.md; DECISIONS.md
+-- 2026-12-11). Pure maths: no instances. Used only while `Config.Range.StraightCap` is on.
 --
 -- A LONG STRAIGHT is a run of `LongStraight` studs whose heading stays within `StraightBand`
 -- (between its most-left and most-right heading). The heading is read every `CheckStep` studs
@@ -10,10 +10,10 @@
 --
 -- Each CLIMB and each DESCENT (`phase`) may have `StraightAllowed` of them, the first that
 -- form: a run is counted the moment it reaches `LongStraight`, and runs on as far as it would
--- have. After that, the GUARD (`guarded`) is on whenever the run has reached `StraightGuard`
--- studs past the counted straight's end: the next section turns at `StraightBreak` or tighter.
--- The count starts again on each climb and descent; a counted straight that carries on into
--- the next one counts in that one too.
+-- have. After that the road is HELD (`held`): a section is chosen only if it FITS (`fits`),
+-- ending with the run still within `StraightGuard` studs (past the counted straight's end), or
+-- bending out of the run's band before the run reaches `LongStraight`. The count starts again on
+-- each climb and descent; a counted straight that carries on into the next one counts there too.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -106,22 +106,63 @@ function Straights.laid(tr: Tracker, spline: Spline.Spline, key: number): boolea
 	return counted
 end
 
--- Whether the next section is held to turning: the climb's or descent's allowed long straights
--- are used and the run has reached `StraightGuard` past the last counted one.
-function Straights.guarded(tr: Tracker): boolean
+-- Whether the road is held, and if so how long its run is (studs, from the counted straight's
+-- end if it overlaps it) at `length`, the road's end: nil while this climb's or descent's
+-- allowed straights are not all used, or the road is still on the counted one, running on.
+function Straights.held(tr: Tracker, length: number): number?
 	local R = Config.Range
 	local n = #tr.s
 	if n == 0 or tr.count < R.StraightAllowed then
-		return false
+		return nil
 	end
-	return tr.s[n] - math.max(tr.s[tr.first], tr.countedTo) >= R.StraightGuard
+	local from = tr.s[tr.first]
+	if from < tr.countedTo and tr.s[n] - from >= R.LongStraight then
+		return nil
+	end
+	return length - math.max(from, tr.countedTo)
 end
 
--- Whether a section from heading `yaw0` ending on heading `yaw1` (as `Spline.yawAt`) takes the
--- road out of the run's band: a bend that keeps within it is still the straight.
-function Straights.leaves(tr: Tracker, yaw0: number, yaw1: number): boolean
+-- The heading `u` studs into curvature knots `knots` (as `Spline.Section.k`), from `yaw0`, `k0`.
+local function yawAt(yaw0: number, k0: number, knots: { number }, u: number): number
+	local yaw, k, s = yaw0, k0, 0
+	for j = 1, #knots, 2 do
+		local s1, k1 = knots[j], knots[j + 1]
+		if u <= s1 then
+			local L = s1 - s
+			local kU = if L > 0 then k + (k1 - k) * (u - s) / L else k1
+			return yaw + 0.5 * (k + kU) * (u - s)
+		end
+		yaw += 0.5 * (k + k1) * (s1 - s)
+		s, k = s1, k1
+	end
+	return yaw + k * (u - s)
+end
+
+-- Whether a section of curvature knots `knots`, laid from the road's end (heading `yaw0`,
+-- curvature `k0`) with the run `run` studs long (`held`), fits: it ends with the run still
+-- within `StraightGuard`, or it bends out of the run's band before the run reaches
+-- `LongStraight`.
+function Straights.fits(tr: Tracker, run: number, yaw0: number, k0: number, knots: { number }): boolean
+	local R = Config.Range
+	local band = math.rad(R.StraightBand)
+	local step = Config.Spline.CheckStep
+	local len = knots[#knots - 1]
 	local hi, lo = math.max(tr.hi, yaw0), math.min(tr.lo, yaw0)
-	return math.max(hi, yaw1) - math.min(lo, yaw1) > math.rad(Config.Range.StraightBand)
+	local u = 0
+	while true do
+		u = math.min(u + step, len)
+		local y = yawAt(yaw0, k0, knots, u)
+		hi, lo = math.max(hi, y), math.min(lo, y)
+		if hi - lo > band then
+			return run + u < R.LongStraight
+		end
+		if u >= len then
+			return run + len <= R.StraightGuard
+		end
+		if run + u >= R.LongStraight then
+			return false
+		end
+	end
 end
 
 return Straights

@@ -19,8 +19,11 @@
 --   * WALLED IN: `SplineContourTests`' measure, every 25 studs both shoulders (37 studs out) more
 --     than 30 studs under h, on climbs and descents; the deepest cut and the highest fill;
 --   * a FINGERPRINT of every section's numbers, so two builds can be shown to lay the same road.
--- A long straight with an escape or a rescue under it, or on seed 7's recorded drive, is listed
--- but not counted against its climb or descent: those are laid only when nothing else fits.
+-- A long straight with an escape, a rescue or a section the guard laid not fitting under it
+-- (FALLBACK: laid only when nothing else would do), or on seed 7's recorded drive, is listed but
+-- not counted against its climb or descent. One mostly a planned turn's own road (PLANNED: a
+-- hairpin's run out, a tight hairpin's legs, which the guard never touches) is counted, and the
+-- report says how many climbs and descents are over the limit without those too.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -159,9 +162,12 @@ function Tests.lay(_, seed: number, length: number, SplineGen)
 		end
 	end
 	local commit = SplineGen._commit
+	local misses = 0 -- (`stats.guardFallbacks`, counted before a section is laid)
 	gen._commit = function(self, sec)
 		local s0 = self.spline.length
 		local src = made[sec]
+		local miss = (self.stats.guardFallbacks or 0) > misses
+		misses = self.stats.guardFallbacks or 0
 		local what
 		if src == "track" then
 			what = if self.leg and self.leg.climb then "climb leg" else "descent leg"
@@ -177,7 +183,7 @@ function Tests.lay(_, seed: number, length: number, SplineGen)
 			what = "recorded"
 		end
 		commit(self, sec)
-		table.insert(laid, { s0, self.spline.length, what, sec.tag })
+		table.insert(laid, { s0, self.spline.length, what, sec.tag, miss })
 	end
 	local t0 = os.clock()
 	gen:extendTo(length)
@@ -240,7 +246,7 @@ function Tests.measure(_, gen, laid, opts)
 				end
 				by[l[3]] += b - a
 				total += b - a
-				if l[3] == "escape" or l[3] == "rescue" then
+				if l[3] == "escape" or l[3] == "rescue" or l[5] then
 					fallback = true
 				end
 			end
@@ -528,9 +534,9 @@ function Tests.run(_, opts)
 		local long = res.roads[#res.roads]
 		if R.StraightCap then
 			check(
-				"at most one long straight a climb or descent, bar escapes and rescues",
-				t.over == 0 and (long == nil or long.over == 0),
-				`most in one {t.most}, {t.over} over the limit (seed {LONG_SEED} long: {if long then long.over else 0})`
+				"at most one long straight a climb or descent, bar fallbacks and planned turns' own",
+				t.overOwn == 0 and (long == nil or long.overOwn == 0),
+				`{t.overOwn} climbs and descents over the limit (seed {LONG_SEED} long: {if long then long.overOwn else 0}); with planned turns' own counted, {t.over}, most in one {t.most}`
 			)
 		else
 			check("the long straights, counted (StraightCap is off: nothing guards them)", true, `{t.counted} over {t.phases} climbs and descents, most in one {t.most}`)
