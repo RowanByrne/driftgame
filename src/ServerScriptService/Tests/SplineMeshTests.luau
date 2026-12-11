@@ -71,7 +71,7 @@ function Tests.run()
 	local M = Config.Spline.Mesh
 	local half = Config.Road.Width * 0.5
 	-- the surface reaches past the tarmac now, across the grass (T-140)
-	local reach = half + Config.Spline.Terrain.RunoffMax + 5
+	local reach = Config.Road.WidthWide * 0.5 + Config.Spline.Terrain.RunoffMax + 5 -- (the widest the road gets, DR-8)
 	local gen = SplineGen.new(SEED)
 	RoadDressing.attach(gen)
 	gen:extendTo(LENGTH)
@@ -434,7 +434,7 @@ function Tests.run()
 								end
 							end
 						end
-						if s and d and not onTree and math.abs(d) <= half + spline:runoffAt(s, side) + 0.01 then
+						if s and d and not onTree and math.abs(d) <= spline:halfAt(s) + spline:runoffAt(s, side) + 0.01 then
 							local y = spline:terrainY(s, d)
 							worstV = math.max(worstV, math.abs(p.Y - y))
 							n += 1
@@ -651,7 +651,7 @@ function Tests.run()
 		local spacers, bolts, ends, striped = 0, 0, 0, 0
 		local function insideWall(p: BasePart, depth: number): boolean
 			local s, d = spline:project(p.Position.X, p.Position.Z)
-			return s ~= nil and math.abs(d) - depth / 2 >= half - 1e-3 and math.abs(d) + depth / 2 <= half + T.KRailThickness + 1e-3
+			return s ~= nil and math.abs(d) - depth / 2 >= spline:halfAt(s) - 1e-3 and math.abs(d) + depth / 2 <= spline:halfAt(s) + T.KRailThickness + 1e-3
 		end
 		for _, model in models do
 			local byName = {}
@@ -672,9 +672,9 @@ function Tests.run()
 						end
 					end
 					if bestS then
-						worstFace = math.max(worstFace, math.abs(best - half))
+						worstFace = math.max(worstFace, math.abs(best - spline:halfAt(bestS)))
 						local top = p.CFrame * Vector3.new(0, p.Size.Y / 2, 0)
-						local edgeY = spline:terrainY(bestS, (if bestD < 0 then -1 else 1) * half)
+						local edgeY = spline:terrainY(bestS, (if bestD < 0 then -1 else 1) * spline:halfAt(bestS))
 						worstTop = math.max(worstTop, math.abs(top.Y - edgeY - T.KRailHeight))
 					end
 					local nextP = byName[`KRailTop_{id}_{tonumber(n) + 1}`]

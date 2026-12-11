@@ -20,7 +20,6 @@ local SEEDS = { 31337, 101, 2024 }
 local LENGTH = 3000 -- studs
 
 local function run(check)
-	local half = Config.Road.Width * 0.5
 	local lip = Config.Spline.Terrain.RoadLip
 	local n, offRunoff, offRoad, crease, notLevel = 0, 0, 0, 0, 0
 	for _, seed in SEEDS do
@@ -29,6 +28,7 @@ local function run(check)
 		local sp = gen.spline
 		local first = sp.firstSample * sp.step
 		for s = first + 1, sp.length - 1, 7 do
+			local half = sp:halfAt(s) -- the tarmac's edge at the road's own width here (DR-8)
 			for _, side in { -1, 1 } do
 				local w = sp:runoffAt(s, side)
 				local lw = sp:lipWidthAt(s, side)

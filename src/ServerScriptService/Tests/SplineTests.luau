@@ -64,7 +64,6 @@ end
 -- 1. Every limit, read off the knots themselves (exact) and sampled along the surface.
 function parts.limits(check)
 	local C = Config.Spline
-	local W = Config.Road.Width
 	local kMax = 1 / C.MinRadius
 	local gMax = math.tan(math.rad(C.MaxGrade))
 	local bMax = math.rad(C.MaxBank)
@@ -104,7 +103,8 @@ function parts.limits(check)
 			end
 			px, pz, pyaw = x, z, yaw
 			if s % 5 == 0 then
-				for _, d in { -W / 2, 0, W / 2 } do
+				local h = sp:halfAt(s) -- (the kerb where it is, DR-8)
+				for _, d in { -h, 0, h } do
 					local n = sp:normalAt(s, d)
 					worst.minNy = math.min(worst.minNy, n.Y)
 				end
@@ -158,8 +158,10 @@ function parts.crossing(check)
 					pairsChecked += 1
 					if legs[i] and legs[j] then
 						legsPairs += 1
-						if d2 < legsDist * legsDist then
-							legsDist = math.sqrt(d2)
+						-- the gap between the two legs' tarmac, each as wide as it is there (DR-8)
+						local gap = math.sqrt(d2) - sp:halfAt(si) - sp:halfAt(ss[j])
+						if gap < legsDist then
+							legsDist = gap
 							legsAt = `seed {seed}, s {math.floor(si)} and {math.floor(ss[j])}`
 						end
 					elseif d2 < worstDist * worstDist then
@@ -180,8 +182,8 @@ function parts.crossing(check)
 	)
 	check(
 		"a tight hairpin's legs keep clear of each other's tarmac",
-		legsDist >= Config.Road.Width + Config.TightHairpin.LegGap - tol,
-		if legsPairs > 0 then `closest {fmt(legsDist, 1)} studs ({legsAt}), {legsPairs} pairs; at least {Config.Road.Width + Config.TightHairpin.LegGap}` else "no tight hairpin on these roads"
+		legsDist >= Config.TightHairpin.LegGap - tol,
+		if legsPairs > 0 then `closest {fmt(legsDist, 1)} studs between their tarmac ({legsAt}), {legsPairs} pairs; at least {Config.TightHairpin.LegGap}` else "no tight hairpin on these roads"
 	)
 end
 
@@ -407,7 +409,7 @@ end
 -- cross-section it makes, and a client's replay of it.
 function parts.terrain(check)
 	local T = Config.Spline.Terrain
-	local half = Config.Road.Width * 0.5
+	-- (the tarmac's edge is read where each point is: the width eases along the road, DR-8)
 
 	-- What the generator chose, over long roads
 	local missing, badWidth, worstRate, mixes, swaps, badSwaps, sameSides = 0, 0, 0, {}, 0, 0, 0
@@ -489,7 +491,7 @@ function parts.terrain(check)
 			local k = sp:curvatureAt(u)
 			if math.abs(k) > 1 / 400 and not inTightTurn(sp, u) then
 				local inside = if k > 0 then -1 else 1
-				local reach = (half + sp:runoffAt(u, inside)) * math.abs(k)
+				local reach = (sp:halfAt(u) + sp:runoffAt(u, inside)) * math.abs(k)
 				insideWorst = math.max(insideWorst, reach)
 				insideN += 1
 			end
@@ -605,6 +607,7 @@ function parts.terrain(check)
 		local s = 50 + rng:NextNumber() * (sp.length - 100)
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
 		local w = sp:runoffAt(s, side)
+		local half = sp:halfAt(s)
 		-- tarmac, grass, and past the edge
 		local dT = side * rng:NextNumber() * half
 		local dG = side * (half + 0.01 + rng:NextNumber() * math.max(0, w - 0.02))
@@ -818,7 +821,6 @@ end
 -- studs of gravel with a crash barrier on the tarmac's edge.
 function parts.tight(check)
 	local T = Config.Spline.Terrain
-	local half = Config.Road.Width * 0.5
 	local count, length, gravelLen, rate = 0, 0, 0, 0
 	local notCliff, unrailed, wrongKind, samples = 0, 0, 0, 0
 	local narrowest, widestCore = math.huge, 0
@@ -864,6 +866,7 @@ function parts.tight(check)
 					if not sp:kRailAt(u, side) then
 						unrailed += 1
 					end
+					local half = sp:halfAt(u) -- (DR-8)
 					if sp:groundKind(u, side * (half + w * 0.5)) ~= Spline.GRAVEL or sp:groundKind(u, side * (half + w + 0.3)) ~= Spline.GRASS then
 						wrongKind += 1
 					end

@@ -158,7 +158,7 @@ local function dWithOut(spline, h, into: number, side: number, want: number, fro
 	for d = from, to, step do
 		local st = standIn(spline, h.apex, d, 60, into, h.dir)
 		BendDrift.wheelsAcross(st, spline, h.apex, d, ds)
-		if BendDrift.wheelsOut(ds, side) == want then
+		if BendDrift.wheelsOut(ds, side, Hairpins.edgeLine(spline, h.apex)) == want then -- the edge line at the road's width there (DR-8)
 			return d
 		end
 	end
@@ -515,6 +515,15 @@ local function runAll(opts)
 		local function said(det)
 			return tostring(det.last and det.last.reason)
 		end
+		-- the white edge line follows the road's own width (DR-8): how far it is from where it
+		-- sits at the normal width at bend `h`'s apex, and a d found at the apex moved along with
+		-- it at `s`, so it stays the same distance from the edge line
+		local function edgeShift(h)
+			return Hairpins.edgeLine(spline, h.apex) - Hairpins.edgeLine()
+		end
+		local function alongEdge(h, d, s)
+			return d + (if d > 0 then 1 else -1) * (Hairpins.edgeLine(spline, s) - Hairpins.edgeLine(spline, h.apex))
+		end
 
 		for _, h in { hL, hR, bend } do
 			local tag = `{if h.hairpin then "hairpin" else "bend"} {if h.dir > 0 then "L" else "R"} at {fmt(h.entry, 0)}`
@@ -547,13 +556,14 @@ local function runAll(opts)
 				`one wheel over (d {d1 and fmt(d1, 2)}): finished {tostring(e1 and e1.finished)}; two (d {d2 and fmt(d2, 2)}): {tostring(e2 and e2.finished)} ({said(det2)})`
 			)
 			-- and the same at the white edge line
-			local e1w = dWithOut(spline, h, 20, own, 1, 20 * own, 30 * own)
-			local e2w = dWithOut(spline, h, 20, own, 2, 20 * own, 30 * own)
+			local sh = edgeShift(h)
+			local e1w = dWithOut(spline, h, 20, own, 1, (20 + sh) * own, (30 + sh) * own)
+			local e2w = dWithOut(spline, h, 20, own, 2, (20 + sh) * own, (30 + sh) * own)
 			local w1 = one((go(LaneDrift, h, function(s)
-				return if s < h.apex then outside else (e1w or outside), 20
+				return if s < h.apex then outside elseif e1w then alongEdge(h, e1w, s) else outside, 20
 			end)))
 			local s2w, det2w = go(LaneDrift, h, function(s)
-				return if s < h.apex then outside else (e2w or outside), 20
+				return if s < h.apex then outside elseif e2w then alongEdge(h, e2w, s) else outside, 20
 			end)
 			local w2 = one(s2w)
 			check(
@@ -657,13 +667,13 @@ local function runAll(opts)
 				local swo = go(PerfectHairpin, h, function()
 					return outside, -25
 				end)
-				local o2 = dWithOut(spline, h, 20, 0, 2, 20 * own, 30 * own)
-				local o1 = dWithOut(spline, h, 20, 0, 1, 20 * own, 30 * own)
+				local o2 = dWithOut(spline, h, 20, 0, 2, (20 + sh) * own, (30 + sh) * own)
+				local o1 = dWithOut(spline, h, 20, 0, 1, (20 + sh) * own, (30 + sh) * own)
 				local se2, dete2 = go(PerfectHairpin, h, function(s)
-					return if s < h.apex then outside else (o2 or outside), 20
+					return if s < h.apex then outside elseif o2 then alongEdge(h, o2, s) else outside, 20
 				end)
 				local se1 = go(PerfectHairpin, h, function(s)
-					return if s < h.apex then outside else (o1 or outside), 20
+					return if s < h.apex then outside elseif o1 then alongEdge(h, o1, s) else outside, 20
 				end)
 				local sbk, detbk = go(PerfectHairpin, h, breakFor(0.6))
 				local sbf = go(PerfectHairpin, h, breakFor(0.25))

@@ -472,7 +472,7 @@ function Tests.run(which: { string }?, ...)
 					pushes = after.pushes - before.pushes,
 					grass = after.grass - before.grass,
 					-- where the edge is where the car ended up, not where it started
-					edge = half + mountain:runoffAt(sEnd or s, side),
+					edge = mountain:halfAt(sEnd or s) + mountain:runoffAt(sEnd or s, side),
 				}
 			end
 			-- (No rock face and no cliff on a mountain road since T-258: past the grass the car
@@ -497,6 +497,7 @@ function Tests.run(which: { string }?, ...)
 					end
 				end
 				if s then
+					local half = mountain:halfAt(s) -- (the tarmac's edge there, DR-8)
 					local r = offTheSide(s, side)
 					local nose = r.d + D.BodyLength * 0.5
 					-- held by the rail's sweep, or by its push out where the sweep missed, as the
@@ -549,6 +550,7 @@ function Tests.run(which: { string }?, ...)
 					end
 				end
 				if s0 then
+					local half = mountain:halfAt(s0) -- (DR-8)
 					local function slide(lip: number)
 						local keep = T.RoadLip
 						T.RoadLip = lip
@@ -607,6 +609,7 @@ function Tests.run(which: { string }?, ...)
 					end
 				end
 				if s then
+					local half = mountain:halfAt(s) -- (DR-8)
 					local w = mountain:runoffAt(s, side)
 					local r = offTheSide(s, side)
 					local nose = r.d + D.BodyLength * 0.5
@@ -649,6 +652,7 @@ function Tests.run(which: { string }?, ...)
 			do
 				local s = 500
 				local side = 1
+				local half = mountain:halfAt(s) -- (DR-8)
 				local w = mountain:runoffAt(s, side)
 				local x, y, z = mountain:terrainXYZ(s, side * (half + w * 0.5))
 				local hit = mw.probe(Vector3.new(x, y + D.RideHeight, z))

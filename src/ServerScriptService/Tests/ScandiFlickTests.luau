@@ -378,7 +378,6 @@ local function runAll(opts)
 	do
 		local Tn = ScandiFlick.Tuning
 		local L = Tn.Labels
-		local edge = Hairpins.edgeLine()
 		-- one true hairpin each way, found on the road this seed lays (never a fixed spot, so it
 		-- survives the planner changing the road): turning a lot, its apex well past the entry,
 		-- an entry zone long enough to swing out in, and ALONE: no other bend's zone-to-exit
@@ -605,30 +604,32 @@ local function runAll(opts)
 			)
 
 			-- past the white edge line after the apex: void; the car's own centre on the line
-			-- with one wheel over is forgiven
-			local function wideAt(dWide)
+			-- with one wheel over is forgiven. `off` is studs past the edge line, which follows the
+			-- road's own width at each s (DR-8)
+			local outside = h.dir -- right of the centre line in a left bend: the outside
+			local edge = Hairpins.edgeLine(spline, h.apex)
+			local function wideAt(off)
 				return go({}, {
 					plan = (function()
 						local p = flickPlan(h, { d = own })
 						return function(s, t)
 							local d, a, x = p(s, t)
 							if s >= h.apex then
-								d = dWide
+								d = outside * (Hairpins.edgeLine(spline, s) + off)
 							end
 							return d, a, x
 						end
 					end)(),
 				})
 			end
-			local outside = h.dir -- right of the centre line in a left bend: the outside
-			local sinkO, detO = wideAt(outside * (edge + 8))
+			local sinkO, detO = wideAt(8)
 			local eO = one(sinkO)
-			local sinkN, detN = wideAt(outside * (edge - 6))
+			local sinkN, detN = wideAt(-6)
 			local eN = one(sinkN)
 			check(
 				`{tag}: past the white edge line voids it; close inside it does not`,
 				eO and eO.finished == false and detO.last.reason == "past the edge line" and eN and eN.finished == true,
-				`at {fmt(edge + 8, 1)} across: {tostring(eO and eO.finished)} ({tostring(detO.last and detO.last.reason)}); at {fmt(edge - 6, 1)}: {tostring(eN and eN.finished)}, {detN.out} wheels out at the end; edge line {fmt(edge, 2)}`
+				`at 8 past the edge line: {tostring(eO and eO.finished)} ({tostring(detO.last and detO.last.reason)}); at 6 inside it: {tostring(eN and eN.finished)}, {detN.out} wheels out at the end; edge line {fmt(edge, 2)} at the apex`
 			)
 
 			-- a fall, and a put-back, mid-hairpin: void
