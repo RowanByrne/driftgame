@@ -80,6 +80,10 @@ export type Station = {
 	halfR: number,
 	hrL: number,
 	hrR: number,
+	-- and how fast that changes (a fan's edge eases round a curve: carried on along a straight
+	-- line it drifted most of a stud off over the 16 studs a station answers for, DR-15)
+	hcL: number,
+	hcR: number,
 	steep: number, -- how steep the mountain is across the road here, 0 to 1 (T-228)
 	-- the next station's centre and half widths: this station answers for the centre line
 	-- between the two (T-237)
@@ -359,7 +363,8 @@ local function surface(st: Station, d: number, ds: number?, near: boolean?): num
 	local side = if d < 0 then -1 else 1
 	local half = if side < 0 then st.halfL else st.halfR
 	if ds then
-		half += math.clamp(ds, -16, 16) * (if side < 0 then st.hrL else st.hrR)
+		local dd = math.clamp(ds, -16, 16)
+		half += dd * (if side < 0 then st.hrL else st.hrR) + 0.5 * dd * dd * (if side < 0 then st.hcL else st.hcR)
 	end
 	local yc, tb = st.yc, st.tb
 	if ds and near then
@@ -451,6 +456,8 @@ local function station(spline: Spline.Spline, s: number, x: number, z: number, f
 		halfR = halfR,
 		hrL = (spline:halfAt(sb, -1) - spline:halfAt(sa, -1)) / span,
 		hrR = (spline:halfAt(sb, 1) - spline:halfAt(sa, 1)) / span,
+		hcL = if sb - s > 1e-6 and s - sa > 1e-6 then ((spline:halfAt(sb, -1) - halfL) / (sb - s) - (halfL - spline:halfAt(sa, -1)) / (s - sa)) / (span * 0.5) else 0,
+		hcR = if sb - s > 1e-6 and s - sa > 1e-6 then ((spline:halfAt(sb, 1) - halfR) / (sb - s) - (halfR - spline:halfAt(sa, 1)) / (s - sa)) / (span * 0.5) else 0,
 		steep = Ground.steepness(field, x, z, math.cos(yaw), -math.sin(yaw)),
 		bmin = 0,
 		tanA = 1,
