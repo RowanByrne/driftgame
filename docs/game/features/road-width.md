@@ -1,6 +1,6 @@
 # Feature: Road width that varies
 
-**Status:** in progress (DR-8: steps 1 and 2 of 4 built). **Owner task:** `feature/road-width-that-varies-8`.
+**Status:** done (DR-8: every step built and on main, the widths kept as built, 2026-12-12). **Owner task:** `feature/road-width-that-varies-8`.
 
 ## Goal
 
@@ -102,7 +102,8 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
      `FanTipMin` (9) from the lobe's centre: the island ends in a round tip as wide as the neck. It
      eases at `FanTipRate` (0.17, half an ordinary fan's): so near the lobe's centre an edge eased at
      the ordinary rate swept across the ground faster than the drawn ground followed (a stud off).
-5. **Tune the narrowest and widest with the user.**
+5. **Tune the narrowest and widest with the user** (DR-18): kept as built, the user's call after driving
+   them on main (2026-12-12): narrow 40, normal 50, wide 62, the hairpin fans and the lobe hairpins.
 
 ## Left out
 
@@ -190,4 +191,4 @@ the hung start, not the game.
 
 ## Open questions
 
-- The narrowest and widest (step 4).
+- None: the narrowest and widest are settled (step 5).
