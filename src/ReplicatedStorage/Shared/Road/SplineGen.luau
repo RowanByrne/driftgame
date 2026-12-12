@@ -821,9 +821,8 @@ end
 -- A HAIRPIN'S FAN (DR-15, the user's photos of real ones): on any bend tighter than
 -- `WidthHairpin` its tarmac fans out on the INSIDE of the turn, past the lanes' edge,
 -- `FanDepth` studs round the held arc (no deeper than leaves `FanInsideMin` to the bend's
--- centre past the lanes' half, nor than keeps its edge standable), easing in from where the
--- bend tightens past half its hold and out to where it eases back below it, at about
--- `FanRate` studs a stud. Written as `fn`, signed for the inside: + right, - left. It starts
+-- centre past the lanes' half, nor than keeps its edge standable), easing in and out within
+-- the stretch at least `FanHold` as tight as the hold, at about `FanRate` studs a stud. Written as `fn`, signed for the inside: + right, - left. It starts
 -- from the fan the road has reached, so a hairpin split over two sections carries its fan on
 -- across the join (tight from the section's start, the same way round) and one still tight
 -- at the section's end holds it there; any fan left over eases out (`radius` nil: not a
@@ -850,25 +849,25 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	end
 	local _, _, _, k0, g0, b0 = self.spline:tip()
 	local kHeld = 1 / radius
-	-- the stretch tighter than half the hold: from the first knot reaching it to the last
+	-- the stretch at least `FanHold` as tight as the hold: from the first knot reaching it to the last
 	local a, b, dir = nil :: number?, 0, 0
 	local kPrev, sPrev = k0, 0
-	if math.abs(k0) >= kHeld * 0.5 then
+	if math.abs(k0) >= kHeld * R.FanHold then
 		a, dir = 0, if k0 > 0 then 1 else -1
 	end
 	for j = 1, #sec.k, 2 do
 		local sj, kj = sec.k[j], sec.k[j + 1]
-		if math.abs(kj) >= kHeld * 0.5 then
+		if math.abs(kj) >= kHeld * R.FanHold then
 			if not a then
-				-- (where along the ease it reaches half, linearly)
+				-- (where along the ease it reaches that, linearly)
 				local da = math.abs(kj) - math.abs(kPrev)
-				a = if da > 1e-12 then sPrev + (sj - sPrev) * math.clamp((kHeld * 0.5 - math.abs(kPrev)) / da, 0, 1) else sj
+				a = if da > 1e-12 then sPrev + (sj - sPrev) * math.clamp((kHeld * R.FanHold - math.abs(kPrev)) / da, 0, 1) else sj
 			end
 			b = sj
 			dir = if kj > 0 then 1 else -1
 		elseif a and b == sPrev then
 			local db = math.abs(kPrev) - math.abs(kj)
-			b = if db > 1e-12 then sPrev + (sj - sPrev) * math.clamp((math.abs(kPrev) - kHeld * 0.5) / db, 0, 1) else sPrev
+			b = if db > 1e-12 then sPrev + (sj - sPrev) * math.clamp((math.abs(kPrev) - kHeld * R.FanHold) / db, 0, 1) else sPrev
 		end
 		kPrev, sPrev = kj, sj
 	end

@@ -55,6 +55,9 @@ return {
 	FanGrass = 3, -- studs of grass, at least, beside a fan: its gravel step down, and a strip
 	FanTiltMargin = 3, -- degrees: a fan's edge leans no more than `MaxSurfaceTilt` less this
 	FanRate = 0.35, -- studs of fan per stud of road, averaged over its ease in and out
+	FanHold = 0.8, -- of the bend's held curvature: the fan eases in and out within the stretch at
+	-- least this tight (at half, it ran on to where the grass inside widens, and the drawn ground
+	-- under its edge lagged a stud behind)
 	-- ITS PAINT (`SplineMesh`): the white edge line runs on along the fan's outer edge, a white
 	-- line stays where the lanes end, and white stripes cross the fan between them
 	FanStripeEvery = 9, -- studs of road between the stripes, from the road's start
