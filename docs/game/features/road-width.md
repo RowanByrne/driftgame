@@ -86,9 +86,18 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
      walls and barriers, the drawn ground, the mesh, the trees, the dressing and the checks.
    - A hairpin barrier whose fall at the exit is a little short of `MinRun` inside its run-out may run on
      one reading (`Sample`, 4 studs) to make it, within the run-out the user set (T-334).
-4. **Tight hairpins: a lobe with a fan** (DR-17, to build): the planned super-tight 180s
+4. **Tight hairpins: a lobe with a fan** (DR-17): the planned super-tight 180s
    (`Road/TightHairpin`) get the fan too, reshaped as a real one: the legs in and out close side by
    side, the turn itself a lobe or teardrop (the user's photo, 2026-12-12).
+   - **The neck:** the legs' tarmac edges `NeckGap` (14) apart where the turn starts, against 31 before.
+   - **The lobe:** from the neck each leg bends out first, then round the 40-stud turn, so the turn is
+     80 studs across on its centre line against 64 at the neck: about 8 studs of bulge a side.
+   - **The V:** the legs open from the neck by `Spread` (10 degrees), so the island widens as the
+     height between the legs grows (14 studs at the neck, about 35 after the 120-stud run).
+   - **The grade** through the shape is 0.05 at most (0.075 before): with about 250 studs of road
+     between the legs at the neck, 0.075 would make the island there a 53-degree wall; 0.05 makes it 41.
+   - **The fan** fills the lobe's inside on the turn's own side (not where the legs bend out), down to
+     `FanTipMin` (7) from the lobe's centre: the island ends in a round tip as wide as the neck.
 5. **Tune the narrowest and widest with the user.**
 
 ## Left out

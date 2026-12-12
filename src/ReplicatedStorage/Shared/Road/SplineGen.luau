@@ -747,7 +747,7 @@ end
 --           drop, T-181), a carved apex (the rock to the tarmac's edge, T-182), or the
 --           mountain steep across the section (`WidthSteep`, `steepness`, read by `_terrain`)
 --   NORMAL  anything else; a tight hairpin (`TightHairpin.build`: its shape, its legs side by
---           side, is laid for the normal width); and any bend tighter than `WidthHairpin`
+--           side, is laid for the normal width, its lobe's fan inside, DR-17); and any bend tighter than `WidthHairpin`
 --           (a hairpin), whose extra room is its FAN on
 --           the inside instead (DR-15, `_fan`), the lanes normal through it
 -- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
@@ -814,7 +814,13 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 		sec.wd = { len, w0 + (if aim > w0 then 1 else -1) * R.WidthRate * len }
 	end
 	if varies then
-		self:_fan(sec, if hairpin then radius else nil)
+		if sec.th then
+			-- (a tight hairpin's lobe fans too, DR-17: on the turn's own side only, not where its
+			-- legs bend out, and to the island's tip, `FanTipMin` from the lobe's centre)
+			self:_fan(sec, Config.TightHairpin.Radius, sec.th[5], R.FanTipMin)
+		else
+			self:_fan(sec, if hairpin then radius else nil)
+		end
 	end
 end
 
@@ -826,8 +832,10 @@ end
 -- from the fan the road has reached, so a hairpin split over two sections carries its fan on
 -- across the join (tight from the section's start, the same way round) and one still tight
 -- at the section's end holds it there; any fan left over eases out (`radius` nil: not a
--- hairpin, or one the other way first eases to nothing).
-function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
+-- hairpin, or one the other way first eases to nothing). `only` (1 left, -1 right) counts only
+-- the bend that way round as tight, and `insideMin` stands for `FanInsideMin` (a tight
+-- hairpin's lobe, DR-17).
+function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: number?, insideMin: number?)
 	local R = Config.Road
 	local len = sec.len
 	local f0 = self.spline:fanAt(self.spline.length)
@@ -851,23 +859,28 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	local kHeld = 1 / radius
 	-- the stretch at least `FanHold` as tight as the hold: from the first knot reaching it to the last
 	local a, b, dir = nil :: number?, 0, 0
+	-- (with `only`, the curvature that way round, signed: a bend the other way is below straight,
+	-- and where the road swings from one to the other is read along that swing)
+	local function mag(k: number): number
+		return if only then k * only else math.abs(k)
+	end
 	local kPrev, sPrev = k0, 0
-	if math.abs(k0) >= kHeld * R.FanHold then
+	if mag(k0) >= kHeld * R.FanHold then
 		a, dir = 0, if k0 > 0 then 1 else -1
 	end
 	for j = 1, #sec.k, 2 do
 		local sj, kj = sec.k[j], sec.k[j + 1]
-		if math.abs(kj) >= kHeld * R.FanHold then
+		if mag(kj) >= kHeld * R.FanHold then
 			if not a then
 				-- (where along the ease it reaches that, linearly)
-				local da = math.abs(kj) - math.abs(kPrev)
-				a = if da > 1e-12 then sPrev + (sj - sPrev) * math.clamp((kHeld * R.FanHold - math.abs(kPrev)) / da, 0, 1) else sj
+				local da = mag(kj) - mag(kPrev)
+				a = if da > 1e-12 then sPrev + (sj - sPrev) * math.clamp((kHeld * R.FanHold - mag(kPrev)) / da, 0, 1) else sj
 			end
 			b = sj
 			dir = if kj > 0 then 1 else -1
 		elseif a and b == sPrev then
-			local db = math.abs(kPrev) - math.abs(kj)
-			b = if db > 1e-12 then sPrev + (sj - sPrev) * math.clamp((math.abs(kPrev) - kHeld * R.FanHold) / db, 0, 1) else sPrev
+			local db = mag(kPrev) - mag(kj)
+			b = if db > 1e-12 then sPrev + (sj - sPrev) * math.clamp((mag(kPrev) - kHeld * R.FanHold) / db, 0, 1) else sPrev
 		end
 		kPrev, sPrev = kj, sj
 	end
@@ -957,7 +970,7 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	end
 	-- (no deeper than it can ease in and out of within the tight stretch, at `FanRate`)
 	local eases = (if carried then 0 else 1) + (if runsOn then 0 else 1)
-	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - R.FanInsideMin, if eases > 0 then math.floor(R.FanRate * (b - a) / eases * 0.9) else R.FanDepth)
+	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - (insideMin or R.FanInsideMin), if eases > 0 then math.floor(R.FanRate * (b - a) / eases * 0.9) else R.FanDepth)
 	local ks = knotsFor(math.max(depth, 0))
 	while depth >= R.FanPaintFrom and not standable(ks) do
 		depth -= 1

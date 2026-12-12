@@ -48,8 +48,18 @@ return {
 	-- ridge, where the ordinary switchback does neither.
 	OnClimbs = false,
 	-- The legs' tarmac edges are never nearer each other than this (the tests' bar; the shape
-	-- keeps about 31).
+	-- keeps `NeckGap` at the neck, more along the V).
 	LegGap = 10, -- studs
+
+	-- THE LOBE (DR-17, the user 2026-12-12 with a photo of a real one: "the in run and out run
+	-- aligning very close to each other, but the hairpin itself has more of a lobe or teardrop
+	-- shape"). At the neck, where the turn starts, the legs' tarmac edges are this far apart;
+	-- the turn bulges out past them (each leg bends out first), and the inside of the bulge is
+	-- the hairpin's fan (`Config.Road.FanTipMin`).
+	NeckGap = 14, -- studs
+	-- The legs open away from the neck in a V this wide: the island between them widens as the
+	-- height between them grows, so it stays a bank.
+	Spread = 10, -- degrees
 
 	-- THE LEGS. Straight and side by side for this long either side of the turn, then the leg
 	-- out bends away from the leg in by the turn's extra (what the next leg's heading asks
@@ -67,8 +77,10 @@ return {
 	-- run beside each other, over the road between them), never steeper than this. Gentle on
 	-- purpose: the two legs' heights part by this grade times the road between them, and the
 	-- island is the bank between them. At 0.075, 31 studs of island and 120 studs of side by
-	-- side: 29 studs, 43 degrees at its steepest.
-	Grade = 0.075,
+	-- side: 29 studs, 43 degrees at its steepest. The lobe (DR-17) brings the legs to `NeckGap`
+	-- with about 250 studs of road between them there: at 0.05, 12 studs down 14, 41 degrees
+	-- (0.075 would be 53), and the V keeps it under that further along.
+	Grade = 0.05,
 	-- Past the side by side run the grade follows the mountain as any section's does, aiming at
 	-- the hillside this far ahead.
 	FollowLook = 96, -- studs
