@@ -327,4 +327,25 @@ return {
 	ClimbDirectCut = math.huge, -- studs
 	ClimbDirectFill = math.huge, -- studs
 	ClimbTrackOffCost = 2, -- along a climb's leg, a stud off the hillside past `TrackOffTol` (`TrackOffCost`)
+	-- ONE LONG STRAIGHT A CLIMB OR DESCENT (features/road-shape.md, DECISIONS.md 2026-12-11; the
+	-- user: "avoid those long straights that can form from happening more than 1 time per
+	-- climb/descent"). A run of `LongStraight` studs whose heading stays within `StraightBand`
+	-- (its most-left to its most-right) is a long straight, and each climb and each descent may
+	-- have `StraightAllowed`, the first that form. After that the road is held: a section is laid
+	-- only if, along it, the run (the stretch back within the band) never reaches `LongStraight`
+	-- and ends within `StraightGuard` studs, so a would-be straight bends out of its band by then
+	-- (a random straight is cut to the room left); along a leg, if none of those is clear, the
+	-- best turning at `StraightBreak` or tighter. Planned hairpins, escapes and rescues are never
+	-- held (`Road/SplineStraights`). false: the road as it was, exactly
+	-- (`LongStraight` 600 since 2026-12-12, the user's pick: at 400 the guard bent too much of the
+	-- road, walling in 1 600 studs of climbs where today's walls in 225, and failed `RangeTests`'
+	-- doubling back and trench checks. `StraightGuard` scaled with it, 250 to 375: at 450, over 32
+	-- more seeds the road doubled back 9 times where today's does 4, and its slowest section took
+	-- 112 ms; at 375, 4 times and 61 ms)
+	StraightCap = true,
+	LongStraight = 600, -- studs
+	StraightBand = 10, -- degrees
+	StraightGuard = 375, -- studs
+	StraightBreak = 600, -- studs
+	StraightAllowed = 1,
 }
