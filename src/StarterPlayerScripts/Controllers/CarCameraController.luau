@@ -1561,8 +1561,19 @@ function CarCameraController:DebugRoadProbe(opts)
 
 	local function run(config, against)
 		local saved = applyConfig(config)
-		local out = { samples = {}, minSight = math.huge, maxLift = 0, maxDiffNoLift = 0, framesNoLift = 0 }
+		local out = {
+			samples = {},
+			minSight = math.huge,
+			maxLift = 0,
+			maxLiftStep = 0, -- studs a frame
+			maxLiftJerk = 0, -- studs a frame, a frame
+			maxEyeJerk = 0,
+			maxDiffNoLift = 0,
+			framesNoLift = 0,
+		}
 		local cfs = {}
+		local lastLift, lastLiftStep = 0, 0
+		local lastEyeY, lastEyeStep = nil, nil
 		local ok, err = pcall(function()
 			local s = from
 			local rig = CarCameraController.newRig(viewAt(s))
@@ -1575,10 +1586,28 @@ function CarCameraController:DebugRoadProbe(opts)
 				local cf = CarCameraController._advance(rig, view, dt)
 				cfs[frame] = cf
 				out.maxLift = math.max(out.maxLift, rig.lift)
+				-- How the lift moves the eye frame to frame, and the change in that: the second
+				-- difference is what reads as a bob or a jolt (JitterTests' measure).
+				local liftStep = rig.lift - lastLift
+				out.maxLiftStep = math.max(out.maxLiftStep, math.abs(liftStep))
+				out.maxLiftJerk = math.max(out.maxLiftJerk, math.abs(liftStep - lastLiftStep))
+				lastLift, lastLiftStep = rig.lift, liftStep
+				-- ...and the same of the eye's whole height, which the road's own crests move too
+				local eyeY = cf.Position.Y
+				if lastEyeY then
+					local eyeStep = eyeY - lastEyeY
+					if lastEyeStep then
+						out.maxEyeJerk = math.max(out.maxEyeJerk, math.abs(eyeStep - lastEyeStep))
+					end
+					lastEyeStep = eyeStep
+				end
+				lastEyeY = eyeY
 				if against and against[frame] and rig.lift == 0 then
 					local o = against[frame]
-					local diff = (cf.Position - o.Position).Magnitude
-						+ math.acos(math.clamp(cf.LookVector:Dot(o.LookVector), -1, 1)) * 46
+					-- the look vectors' difference, not an acos of their dot: a float unit
+					-- vector's dot with itself is not exactly 1, and acos turns that into
+					-- hundredths of a stud of difference that is not there
+					local diff = (cf.Position - o.Position).Magnitude + (cf.LookVector - o.LookVector).Magnitude * 46
 					if diff > out.maxDiffNoLift then
 						out.maxDiffNoLift, out.maxDiffNoLiftAt = diff, s
 					end
