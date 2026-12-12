@@ -1707,7 +1707,7 @@ function CarCameraController:DebugRoadProbe(opts)
 		if type(past) ~= "number" then
 			return bestX, "past " .. tostring(past)
 		end
-		return bestX, math.floor((past - top) * 1080 + 0.5)
+		return bestX, math.floor((top - past) * 1080 + 0.5)
 	end
 
 	local function run(config, against)
