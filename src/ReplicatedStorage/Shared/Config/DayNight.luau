@@ -38,6 +38,9 @@ return {
 	-- --------------------------------------------------------------- held fixed
 	-- Set once, not blended.
 	Fixed = {
+		-- (Which lighting Roblox draws with, `LightingStyle` and `PrioritizeLightingQuality`, is
+		-- not here: a game script may not write it. It is set on the place's Lighting by Lync,
+		-- from `default.project.json`; `features/day-night.md` says why, DR-11.)
 		GlobalShadows = true, -- the long shadows of sunset
 		EnvironmentDiffuseScale = 1, -- light from the sky itself, which changes with it
 		EnvironmentSpecularScale = 1,

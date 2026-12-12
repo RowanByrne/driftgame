@@ -13,7 +13,10 @@
 --
 -- THE INSTANCES it drives, made on this client if the place has none, and adopted if it
 -- has: Lighting's `Atmosphere` and `Sky`, the Terrain's `Clouds`, and three post effects of
--- its own in Lighting (`DayNightGrade`, `DayNightBloom`, `DayNightRays`).
+-- its own in Lighting (`DayNightGrade`, `DayNightBloom`, `DayNightRays`). Which lighting Roblox
+-- draws with (`LightingStyle`, `PrioritizeLightingQuality`) is NOT set here: a game script may
+-- not write it (measured: "lacking capability PluginOrOpenCloud"), so it is a place setting,
+-- written by Lync from `default.project.json` (DR-11).
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

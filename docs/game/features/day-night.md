@@ -113,6 +113,17 @@ ambience sounds are left out.
 - Roblox's sun is on the horizon at 6:00 and 18:00 (measured in the lane, latitude 41.7).
 - The sky is Roblox's own `Sky` (stars and moon), an `Atmosphere`, Terrain `Clouds`, and a
   colour grade, bloom and sun rays of the controller's own. `GlobalShadows` is turned on.
+- **The lighting itself is Realistic, with `PrioritizeLightingQuality` on (DR-11),** set on the
+  place's `Lighting` by Lync from `default.project.json`: a game script may not write either
+  (measured: "lacking capability PluginOrOpenCloud"). The places Rocco makes are bare, so they
+  opened on Roblox's defaults, Soft without priority, which is voxel lighting: every light drawn
+  into a 4-stud grid that is rebuilt over several frames and lights every face in a lit cell. At
+  speed the car drove into its own headlights' old beam and the whole car glared (the user's
+  report at piece 265). Measured in the lane with the client held near 20 fps: on Soft the beam
+  ahead was gone and the road round the car went evenly pale; on Realistic the beam stayed a
+  crisp pool ahead of the nose. The beam parts themselves were never wrong: over two drives
+  (2 090 frames, up to 123 studs/s, slip to 47 degrees), both sat at -8.60 studs ahead of the body to 0.001, two parts, eight lights
+  in the world, brightness 3.
 - The cliffs' haze (a colour id in each road chunk's mesh) went with the drawn cliffs in T-247.
 - Cost: the sky's step is 0.17 ms at worst, with the cycle run 70 times as fast.
 
