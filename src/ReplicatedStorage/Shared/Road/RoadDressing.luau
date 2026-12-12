@@ -206,7 +206,8 @@ end
 -- still turning there, `bend*`), and joins on: `Spline.append` makes it one run. Pieces
 -- shorter than `MinRun` are dropped unless they carry a rail on across an end. Never on a
 -- grove's side (the grass it widened is runoff the car may use), nor beside a hairpin's fan
--- (DR-15); one the fan cuts short of `MinRun` starts earlier instead (DR-17).
+-- (DR-15); one the fan cuts short of `MinRun` starts earlier instead, or runs one reading on
+-- beside the fan's start (DR-17).
 -- Returns each side's pieces, {a, b} in order, and leaves the carry for the next section.
 function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: Drops, grove: { [number]: boolean }): { [number]: { { number } } }
 	local B = Config.Dressing.Barrier
@@ -317,10 +318,14 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 					from = f
 				end
 				local a, b = us[from], us[to]
+				-- (and failing that, with the section's start behind it, on one reading beside the
+				-- fan's first, as a hairpin's exit may: one of 39.98 studs, the readings a hair
+				-- under `Sample` apart, stood no rail at all on a 25-stud drop)
+				if not on and fanned and b - a < B.MinRun - 1e-6 and us[m] - a >= B.MinRun - 1e-6 and drop[m] >= B.FallDrop then
+					b = us[m]
+				end
 				local carriesIn = from == 1 and railedIn
 				local carriesOut = to == n and reach > len + 1e-6
-				-- (`MinRun` to within a hair: the readings' places are sums of `Sample`, and one
-				-- exactly `MinRun` long read 39.99999 and was dropped)
 				if b > a + 1e-6 and (b - a >= B.MinRun - 1e-6 or carriesIn or carriesOut) then
 					table.insert(pieces, { a, b })
 				end
