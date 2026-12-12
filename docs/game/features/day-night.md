@@ -114,8 +114,11 @@ ambience sounds are left out.
 - The sky is Roblox's own `Sky` (stars and moon), an `Atmosphere`, Terrain `Clouds`, and a
   colour grade, bloom and sun rays of the controller's own. `GlobalShadows` is turned on.
 - **The lighting itself is Realistic, with `PrioritizeLightingQuality` on (DR-11),** set on the
-  place's `Lighting` by Lync from `default.project.json`: a game script may not write either
-  (measured: "lacking capability PluginOrOpenCloud"). The places Rocco makes are bare, so they
+  place's `Lighting`: a game script may not write either (measured: "lacking capability
+  PluginOrOpenCloud"). `default.project.json` lists them under `$properties`, but **Lync as Rocco
+  runs it does not apply them** (measured 2026-12-12: Main and the lanes stayed Soft after a sync),
+  so they are saved in `DR-Main.rbxl` by hand (2026-12-12). The lane places are still Soft, so a
+  lane test shows the old lighting unless they are set there too. The places Rocco makes are bare, so they
   opened on Roblox's defaults, Soft without priority, which is voxel lighting: every light drawn
   into a 4-stud grid that is rebuilt over several frames and lights every face in a lit cell. At
   speed the car drove into its own headlights' old beam and the whole car glared (the user's
