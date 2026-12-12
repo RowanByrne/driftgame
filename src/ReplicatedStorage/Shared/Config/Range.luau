@@ -337,10 +337,15 @@ return {
 	-- (a random straight is cut to the room left); along a leg, if none of those is clear, the
 	-- best turning at `StraightBreak` or tighter. Planned hairpins, escapes and rescues are never
 	-- held (`Road/SplineStraights`). false: the road as it was, exactly
+	-- (`LongStraight` 600 since 2026-12-12, the user's pick: at 400 the guard bent too much of the
+	-- road, walling in 1 600 studs of climbs where today's walls in 225, and failed `RangeTests`'
+	-- doubling back and trench checks. `StraightGuard` scaled with it, 250 to 375: at 450, over 32
+	-- more seeds the road doubled back 9 times where today's does 4, and its slowest section took
+	-- 112 ms; at 375, 4 times and 61 ms)
 	StraightCap = true,
-	LongStraight = 400, -- studs
+	LongStraight = 600, -- studs
 	StraightBand = 10, -- degrees
-	StraightGuard = 250, -- studs
+	StraightGuard = 375, -- studs
 	StraightBreak = 600, -- studs
 	StraightAllowed = 1,
 }
