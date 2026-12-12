@@ -1070,19 +1070,20 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		local prevRow, prevNear, prevFar, prevS, prevUV = nil, nil, nil, 0, nil
 		for k, s in cuts do
 			local row, norm, pts = {}, {}, {}
-			local half = spline:halfAt(s)
+			-- each side's edge (DR-8; DR-15: a fan widens one side)
+			local hL, hR = spline:halfAt(s, -1), spline:halfAt(s, 1)
 			local wL, wR = spline:runoffAt(s, -1), spline:runoffAt(s, 1)
 			local ds = {}
 			for j = 0, RUNOFF_STRIPS - 1 do
-				table.insert(ds, -half - wL * (1 - j / RUNOFF_STRIPS))
+				table.insert(ds, -hL - wL * (1 - j / RUNOFF_STRIPS))
 			end
-			table.insert(ds, -half - spline:lipWidthAt(s, -1))
+			table.insert(ds, -hL - spline:lipWidthAt(s, -1))
 			for j = 0, across do
-				table.insert(ds, -half + (2 * half) * j / across)
+				table.insert(ds, -hL + (hL + hR) * j / across)
 			end
-			table.insert(ds, half + spline:lipWidthAt(s, 1))
+			table.insert(ds, hR + spline:lipWidthAt(s, 1))
 			for j = 1, RUNOFF_STRIPS do
-				table.insert(ds, half + wR * j / RUNOFF_STRIPS)
+				table.insert(ds, hR + wR * j / RUNOFF_STRIPS)
 			end
 			local uv: { [number]: number }? = if grassImage or tarmacImage then {} else nil
 			for j, d in ds do
@@ -1096,7 +1097,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 					-- the tarmac's vertices, from the left edge to the right: mapped across and
 					-- along, each shaded by its tone
 					if j > lipL and j <= lipR then
-						uv[j] = road.em:AddUV(RoadTexture.uv(s, d, baseS, half))
+						uv[j] = road.em:AddUV(RoadTexture.uv(s, d, baseS, if d < 0 then hL else hR))
 						local shade = road.grassShade
 						if shade then
 							shade[row[j]] = road.em:AddColor(RoadTexture.tone(s, d), 1)
@@ -1214,8 +1215,8 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			local edgesD = { { -gap * 0.5 - lw, -gap * 0.5 }, { gap * 0.5, gap * 0.5 + lw } }
 			local function onTarmac(k: number, d: number): Vector3
 				local tp = tarmacRows[k]
-				local half = spline:halfAt(cuts[k])
-				local f = (d + half) / (2 * half) * across
+				local hL, hR = spline:halfAt(cuts[k], -1), spline:halfAt(cuts[k], 1)
+				local f = (d + hL) / (hL + hR) * across
 				local i = math.clamp(math.floor(f), 0, across - 1)
 				return tp[i + 1]:Lerp(tp[i + 2], f - i)
 			end
@@ -1277,6 +1278,24 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		-- between them, mapped to the tarmac's own UVs there and shaded by its tone, darker
 		-- inside, so its edges are the tarmac under it exactly; lifted `PatchLift` (more on a
 		-- coarse chunk, less than the double yellow's, which it keeps clear of anyway)
+		-- a point on the drawn tarmac at (s, d): in the strip between two cuts, on the one
+		-- of its two triangles it falls in (as `strip` makes them)
+		local function onDrawn(s: number, d: number): Vector3
+			local k = 1
+			while k < #cuts - 1 and cuts[k + 1] < s do
+				k += 1
+			end
+			local A, B = tarmacRows[k], tarmacRows[k + 1]
+			local v = math.clamp((s - cuts[k]) / math.max(1e-6, cuts[k + 1] - cuts[k]), 0, 1)
+			local hL, hR = spline:halfAt(s, -1), spline:halfAt(s, 1)
+			local f = math.clamp((d + hL) / (hL + hR), 0, 1) * across
+			local i = math.clamp(math.floor(f), 0, across - 1)
+			local u = f - i
+			if u + v <= 1 then
+				return A[i + 1] + (A[i + 2] - A[i + 1]) * u + (B[i + 1] - A[i + 1]) * v
+			end
+			return B[i + 2] + (B[i + 1] - B[i + 2]) * (1 - u) + (A[i + 2] - B[i + 2]) * (1 - v)
+		end
 		local patchTris = 0
 		if #roadPatches > 0 then
 			local em = road.em
@@ -1284,24 +1303,6 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			local pLift = TM.PatchLift + (o.tolerance or M.Tolerance) * 0.2
 			-- a far chunk (T-263) lays its rows further apart: the patch's shape, not its ragged sides
 			local coarse = math.clamp((o.tolerance or M.Tolerance) / M.Tolerance, 1, 8)
-			-- a point on the drawn tarmac at (s, d): in the strip between two cuts, on the one
-			-- of its two triangles it falls in (as `strip` makes them)
-			local function onDrawn(s: number, d: number): Vector3
-				local k = 1
-				while k < #cuts - 1 and cuts[k + 1] < s do
-					k += 1
-				end
-				local A, B = tarmacRows[k], tarmacRows[k + 1]
-				local v = math.clamp((s - cuts[k]) / math.max(1e-6, cuts[k + 1] - cuts[k]), 0, 1)
-				local half = spline:halfAt(s)
-				local f = math.clamp((d + half) / (2 * half), 0, 1) * across
-				local i = math.clamp(math.floor(f), 0, across - 1)
-				local u = f - i
-				if u + v <= 1 then
-					return A[i + 1] + (A[i + 2] - A[i + 1]) * u + (B[i + 1] - A[i + 1]) * v
-				end
-				return B[i + 2] + (B[i + 1] - B[i + 2]) * (1 - u) + (A[i + 2] - B[i + 2]) * (1 - v)
-			end
 			for _, p in roadPatches do
 				local rows = RoadTexture.patchRows(p, s0, s1, coarse)
 				for _, c in cuts do
@@ -1330,7 +1331,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 					local row: any = {}
 					for j = 1, 4 do
 						local v = em:AddVertex(onDrawn(s, ds[j]) + spline:terrainNormal(s, ds[j]) * pLift - centre)
-						row[j] = { v = v, uv = em:AddUV(RoadTexture.uv(s, ds[j], baseS, spline:halfAt(s))), c = cs[j] }
+						row[j] = { v = v, uv = em:AddUV(RoadTexture.uv(s, ds[j], baseS, spline:halfAt(s, if ds[j] < 0 then -1 else 1))), c = cs[j] }
 					end
 					road.vertices += 4
 					if prev then
@@ -1374,7 +1375,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 					return m
 				end
 				local s = cuts[k]
-				local half = spline:halfAt(s)
+				local half = spline:halfAt(s, side)
 				local dFoot = side * (half + spline:lipWidthAt(s, side))
 				local dLip = side * (half + math.max(spline:runoffAt(s, side), spline:lipWidthAt(s, side)))
 				local n = spline:terrainNormal(s, (dFoot + dLip) * 0.5)
@@ -1454,7 +1455,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			local tops, bottoms = table.create(#cuts), table.create(#cuts)
 			local topP, bottomP = table.create(#cuts), table.create(#cuts)
 			for k = 1, #cuts do
-				local w = spline:halfAt(cuts[k]) + (if groundRunoff then spline:lipWidthAt(cuts[k], side) else spline:runoffAt(cuts[k], side))
+				local w = spline:halfAt(cuts[k], side) + (if groundRunoff then spline:lipWidthAt(cuts[k], side) else spline:runoffAt(cuts[k], side))
 				topP[k] = Vector3.new(spline:terrainXYZ(cuts[k], side * w))
 				bottomP[k] = Vector3.new(spline:terrainXYZ(cuts[k], side * (w + skirtLean))) - Vector3.yAxis * skirtDepth
 				tops[k] = em:AddVertex(topP[k] - centre)
@@ -1560,7 +1561,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		-- a piece of beam between `a` and `b`, pitched along the road: a cylinder runs along
 		-- the chord (its axis is its X), a box stands upright across the road
 		local function beam(name: string, a: number, b: number, side: number, u: number, y: number, h: number, depth: number, round: boolean)
-			local ha, hb = spline:halfAt(a), spline:halfAt(b)
+			local ha, hb = spline:halfAt(a, side), spline:halfAt(b, side)
 			local ax, _, az = spline:terrainXYZ(a, side * (ha + u))
 			local bx, _, bz = spline:terrainXYZ(b, side * (hb + u))
 			local pa = Vector3.new(ax, spline:terrainY(a, side * ha) + y, az)
@@ -1580,7 +1581,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 		end
 		-- upright at `s`, looking along the road (level), `u` out and `y` up
 		local function uprightAt(s: number, side: number, u: number, y: number): CFrame
-			local half = spline:halfAt(s)
+			local half = spline:halfAt(s, side)
 			local x, _, z = spline:terrainXYZ(s, side * (half + u))
 			local x0, _, z0 = spline:terrainXYZ(s - 0.5, 0)
 			local x1, _, z1 = spline:terrainXYZ(s + 0.5, 0)
@@ -1653,9 +1654,9 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 				local n = 0
 				while stop - a > 0.05 do
 					local k = math.abs(spline:curvatureAt(a))
-					local kEdge = k / math.max(0.2, 1 - k * spline:halfAt(a)) -- the tighter, inside edge
-					-- (and where the road's width is easing, DR-8, the edge bends by that too)
-					kEdge += math.abs(spline:halfSlopeAt(a + 1) - spline:halfSlopeAt(a - 1)) * 0.5
+					local kEdge = k / math.max(0.2, 1 - k * spline:halfAt(a, side)) -- the tighter, inside edge
+					-- (and where the road's width is easing, DR-8, or a fan's, DR-15, the edge bends by that too)
+					kEdge += math.abs(spline:halfSlopeAt(a + 1, side) - spline:halfSlopeAt(a - 1, side)) * 0.5
 					local step = if kEdge > 1e-6 then math.clamp(math.sqrt(8 * T.KRailChordTolerance / kEdge), 2, T.KRailStep) else T.KRailStep
 					local b = math.min(a + step, stop)
 					if stop - b < 1 then
@@ -1726,6 +1727,67 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			start += interval
 		end
 
+		-- A HAIRPIN FAN'S PAINT (DR-15, the user's photos of real ones): the white edge line runs
+		-- on along the fan's outer edge (the image maps each side's edge stud for stud from
+		-- wherever that edge is); between it and the lanes, a white line where the lanes end and
+		-- stripes across, square to the road, so round a hairpin they fan out from its middle.
+		-- Flat boxes like the centre line's dashes, not mesh: a fanned hairpin's chunk is the
+		-- heaviest there is, and its paint as mesh put it past the budget's spare room. A stripe
+		-- stands every `FanStripeEvery` studs of the road from its start (so a chunk's neighbours
+		-- agree), where the fan is at least `FanPaintFrom`; the line is laid in pieces short
+		-- enough to keep to the curve
+		local fanParts = 0
+		do
+			local inset, lw = R.EdgeLineInset, R.EdgeLineWidth
+			local white = R.Colours.Marking
+			-- a flat box on the surface from (sa, da) to (sb, db), `wide` across its length
+			local function paint(name: string, sa: number, da: number, sb: number, db: number, wide: number)
+				local pa = Vector3.new(spline:surfaceXYZ(sa, da))
+				local pb = Vector3.new(spline:surfaceXYZ(sb, db))
+				local n = spline:normalAt((sa + sb) * 0.5, (da + db) * 0.5)
+				local along = pb - pa
+				local len = along.Magnitude
+				if len < 1e-3 then
+					return
+				end
+				local fwd = along / len
+				local right = fwd:Cross(n).Unit
+				local up = right:Cross(fwd)
+				local centreOf = (pa + pb) * 0.5 + up * (R.MarkLift - R.MarkThickness * 0.5)
+				local mark = plain(name, Vector3.new(wide, R.MarkThickness, len), CFrame.fromMatrix(centreOf, right, up), white, Enum.Material.SmoothPlastic)
+				mark.CastShadow = false
+				fanParts += 1
+			end
+			-- the line where the lanes end: where the lanes' own edge line would be
+			local s = s0
+			while s < s1 - 0.05 do
+				local f = spline:fanAt(s)
+				local side = if f > 0 then 1 else -1
+				local k = math.abs(spline:curvatureAt(s))
+				local step = if k > 1e-6 then math.clamp(math.sqrt(8 * 0.03 * math.max(1 / k - spline:halfAt(s), 1)), 1, 6) else 6
+				local b = math.min(s + step, s1)
+				if math.abs(f) >= R.FanPaintFrom and math.abs(spline:fanAt(b)) >= R.FanPaintFrom and f * spline:fanAt(b) > 0 then
+					local la, lb = spline:halfAt(s) - inset - lw * 0.5, spline:halfAt(b) - inset - lw * 0.5
+					paint("FanLine", s, side * la, b, side * lb, lw)
+				end
+				s = b
+			end
+			-- the stripes
+			local every = R.FanStripeEvery
+			for i = math.ceil(s0 / every), math.floor((s1 - 1e-6) / every) do
+				local at = i * every
+				local f = spline:fanAt(at)
+				if math.abs(f) >= R.FanPaintFrom then
+					local side = if f > 0 then 1 else -1
+					local inner = spline:halfAt(at) - inset + R.FanPaintGap
+					local outer = spline:halfAt(at, side) - inset - lw - R.FanPaintGap
+					if outer - inner >= 0.5 then
+						paint("FanStripe", at, side * inner, at, side * outer, R.FanStripeWidth)
+					end
+				end
+			end
+		end
+
 		local stats = {
 			sections = #cuts,
 			vertices = road.vertices,
@@ -1736,6 +1798,7 @@ function SplineMesh.build(spline: Spline.Spline, s0: number, s1: number, parent:
 			centreRuns = #runs // 2,
 			patchTriangles = patchTris, -- the patches of newer tarmac (T-285)
 			patches = #roadPatches,
+			fanParts = fanParts, -- a hairpin fan's paint (DR-15)
 			bevelTriangles = bevelTris, -- the bevels mapped to the gravel band (T-270)
 			gravelTriangles = gravelTris, -- the strips over gravel runoff (T-270)
 			textured = grassImage ~= nil or tarmacImage ~= nil,

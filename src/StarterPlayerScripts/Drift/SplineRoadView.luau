@@ -218,7 +218,7 @@ function SplineRoadView.SetClosing(self: View, s: number?)
 	local x, y, z = spline:surfaceXYZ(s, 0)
 	local height = R.BarrierHeight + R.Thickness
 	local wider = math.max(spline:runoffAt(s, -1), spline:runoffAt(s, 1)) + Config.Spline.Terrain.EdgeDepth
-	local wide = spline:widthAt(s) + 2 * wider
+	local wide = 2 * math.max(spline:halfAt(s, -1), spline:halfAt(s, 1)) + 2 * wider -- (about the centre line, DR-15)
 	-- tall enough to cover the banked road edge to edge
 	local bankRise = wide * 0.5 * math.abs(math.tan(spline:bankAt(s)))
 	local p = part :: BasePart

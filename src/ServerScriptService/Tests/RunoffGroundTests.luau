@@ -28,8 +28,8 @@ local function run(check)
 		local sp = gen.spline
 		local first = sp.firstSample * sp.step
 		for s = first + 1, sp.length - 1, 7 do
-			local half = sp:halfAt(s) -- the tarmac's edge at the road's own width here (DR-8)
 			for _, side in { -1, 1 } do
+				local half = sp:halfAt(s, side) -- the tarmac's edge on this side, at the road's own width here (DR-8)
 				local w = sp:runoffAt(s, side)
 				local lw = sp:lipWidthAt(s, side)
 				n += 1

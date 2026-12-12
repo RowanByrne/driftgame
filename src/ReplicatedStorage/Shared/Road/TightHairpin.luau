@@ -294,7 +294,7 @@ function TightHairpin.island(spline: any, e: Entry): Island
 	}
 	local function edge(s: number, ys: { number }, xs: { number }, hs: { number })
 		-- (the tarmac's edge where it is: the road's width eases along it, DR-8)
-		local d = -e.dir * (spline:halfAt(s) + C.IslandRunoff)
+		local d = -e.dir * (spline:halfAt(s, -e.dir) + C.IslandRunoff)
 		local cx, cz = spline:planAt(s)
 		local yw = spline:yawAt(s)
 		local px, pz = cx + d * math.cos(yw), cz - d * math.sin(yw)

@@ -198,7 +198,6 @@ function SplineParts.build(spline: Spline.Spline, s0: number, s1: number, parent
 	local D = Config.Drift
 	local step = o.step or 4
 	local queryable = o.queryable == true
-	local half = R.Width * 0.5
 	local out: { BasePart } = {}
 	local slices = math.max(1, math.ceil((s1 - s0) / step))
 	local ds = (s1 - s0) / slices
@@ -208,11 +207,9 @@ function SplineParts.build(spline: Spline.Spline, s0: number, s1: number, parent
 	local made = 0
 	for i = 0, slices - 1 do
 		local sa, sb = s0 + i * ds, s0 + (i + 1) * ds
-		-- (each end at its own width, DR-8; the barrier at the slice's middle's)
-		local ha, hb = spline:halfAt(sa), spline:halfAt(sb)
-		half = (ha + hb) * 0.5
-		local la, ra = point(spline, sa, -ha), point(spline, sa, ha)
-		local lb, rb = point(spline, sb, -hb), point(spline, sb, hb)
+		-- (each end at its own width each side, DR-8, DR-15; the barrier at the slice's middle's)
+		local la, ra = point(spline, sa, -spline:halfAt(sa, -1)), point(spline, sa, spline:halfAt(sa, 1))
+		local lb, rb = point(spline, sb, -spline:halfAt(sb, -1)), point(spline, sb, spline:halfAt(sb, 1))
 		local tris: { BasePart } = {}
 		-- the diagonal alternates, as on the piece road, so no one edge carries the error
 		if i % 2 == 0 then
@@ -235,6 +232,8 @@ function SplineParts.build(spline: Spline.Spline, s0: number, s1: number, parent
 		end
 		if o.barriers ~= false then
 			for _, side in { -1, 1 } do
+				local ha, hb = spline:halfAt(sa, side), spline:halfAt(sb, side)
+				local half = (ha + hb) * 0.5
 				local off = side * (half + R.BarrierThickness * 0.5)
 				local a = point(spline, sa, off)
 				local b = point(spline, sb, off)
