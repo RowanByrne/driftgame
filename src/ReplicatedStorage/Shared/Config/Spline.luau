@@ -537,6 +537,21 @@ local Spline = {
 		RunoffWide = 40, -- studs
 		RunoffThin = 12, -- studs
 		RunoffSlopeEvery = 32, -- studs
+		-- EACH SIDE ITS OWN (DR-8, the user 2026-12-12: the grass "relatively uniform right now,
+		-- but it's not very realistic or logical"). A road cut across a slope has the cut bank
+		-- close on its UPHILL side, a ditch's width, and a shoulder on the fill on its DOWNHILL
+		-- side until the slope turns to cliff. So the downhill side reads the steepness as
+		-- above, and the uphill side `RunoffUphill` times it (closing in sooner), to the same
+		-- thin; shallow ground is wide both sides
+		RunoffUphill = 1.8,
+		-- THE APRON: on the OUTSIDE of a tight hairpin a real one has a deep apron of grass or
+		-- gravel, room to swing wide. On the outside of a bend tighter than `ApronRadius` the
+		-- grass is at least `Apron` studs (shallow ground) to `ApronSteep` (steep), reached at
+		-- `ApronRate` studs a stud. Within the no-crossing gap: one side may take up to
+		-- `RunoffMax + ClearanceGap` (60), as a grove does
+		ApronRadius = 120, -- studs
+		Apron = { 54, 34 }, -- studs: shallow, steep
+		ApronRate = 0.4, -- studs of width per stud, faster than the slope's own 0.25
 		BlendAngles = { 30, 65 }, -- degrees: shallow, steep
 		BlendMins = { 20, 6 }, -- studs: shallow, steep
 		BlendFoot = 1.5, -- studs past the runoff's edge, flat, before the cut or fill begins

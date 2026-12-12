@@ -50,12 +50,15 @@ return {
 	-- (smoothstep is 1.5x this at its steepest). 0.08 is each edge leaning in or out about 2.3
 	-- degrees, 3.4 at most: 10 studs of change takes 125 studs of road
 	WidthRate = 0.08,
-	-- WHERE IT NARROWS AND WIDENS (DR-8 step 2, `SplineGen._width`): by the road's character.
-	-- Narrow on a tight cliff edge, a carved apex, or the second and later of a run of tight
-	-- bends; wide on a round hairpin and an open sweeper; normal anywhere else
-	WidthTwisty = 200, -- studs of radius: a bend this tight or tighter counts toward twisty
-	WidthTwistyGap = 250, -- studs from one tight bend's end to the next's start, at most
-	WidthHairpin = 100, -- studs of radius, at most, for a round hairpin (aims normal, not wide)...
+	-- WHERE IT NARROWS AND WIDENS (DR-8 step 2, `SplineGen._width`), as a real mountain road
+	-- does (the user, 2026-12-12: "research how road width changes irl"): NARROW where it is
+	-- cut into a steep cliffside (a tight cliff edge, a carved apex, or the mountain steep
+	-- across it); WIDE through a tight hairpin (curve widening: a car's rear wheels track
+	-- inside its fronts) and on a sweeper you drift over gentler ground; normal anywhere else.
+	-- How tight a bend is no longer narrows it on its own
+	WidthSteep = 0.8, -- the mountain's steepness across the road (`Ground.steepness`, 0 to 1),
+	-- averaged over a section, from which it is a cliffside
+	WidthHairpin = 120, -- studs of radius, at most, for a tight hairpin...
 	WidthHairpinTurn = 120, -- ...turning this many degrees or more
 	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)...
 	WidthSweeperMax = 400, -- ...and at most: the sweepers you drift. Gentler ones (600 to 2000) are
