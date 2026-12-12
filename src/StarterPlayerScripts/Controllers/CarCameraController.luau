@@ -567,8 +567,8 @@ end
 -- how far above is how much the top is in the way, and that is what the camera is raised by.
 -- Less `RoadLiftFree`, times `RoadLiftShare`, capped at `RoadLiftMax`. So a climb, the flat,
 -- a dip and a straight descent ask for nothing and the camera there is the approved one bit
--- for bit; only a top -- a crest, or a descent tipping over into a steeper one -- asks for
--- height, and it keeps asking until the eye itself is past the top. The road's own profile
+-- for bit; only a top ahead of the car -- a crest, or a descent tipping over into a steeper
+-- one -- asks for height. The road's own profile
 -- along its length, off the curve (`Road/Spline`): never a ray and never the car's own
 -- height, so the springs and a jump cannot move it, and every machine gets the same answer.
 -- It rises at `RoadLiftRiseRate` and comes back down slower at `RoadLiftFallRate`, so it is
@@ -625,14 +625,19 @@ local function roadShortfall(view: View, eye: Vector3): number
 	end
 	-- The road under the car, carried back to the eye along its own grade.
 	local plane = road:heightAt(along) - sign * road:gradeAt(along) * back
+	-- Both points AHEAD of the car: the road behind it is not what hides the road in front,
+	-- and in a dip it would count against the car's own plane road that is in fact below the
+	-- eye (measured: a -10 into +10 dip lifted the camera 5 studs until this).
 	local most = 0
 	for t = 1, #xs do
 		local xT = xs[t]
-		if xT > back + EPS then -- only road ahead of the car is a target
+		if xT > back + EPS then
 			local hT = hs[t]
 			for u = 1, t - 1 do
 				local xU, hU = xs[u], hs[u]
-				most = math.max(most, hU - (hT - hU) * xU / (xT - xU) - plane)
+				if xU >= back - EPS then
+					most = math.max(most, hU - (hT - hU) * xU / (xT - xU) - plane)
+				end
 			end
 		end
 	end
