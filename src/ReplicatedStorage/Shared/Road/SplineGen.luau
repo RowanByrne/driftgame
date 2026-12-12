@@ -1171,6 +1171,26 @@ local function knotAlong(v0: number, knots: { number }, u: number): number
 	return v
 end
 
+-- The same, EASED between its knots (smoothstep) as the spline eases its runoff, width and
+-- fan (`Spline` tracks with `ease`): where a reading is sensitive to a few studs, as a fan's
+-- edge on a hairpin's inside is (DR-15)
+local function knotEased(v0: number, knots: { number }, u: number): number
+	local s, v = 0, v0
+	for j = 1, #knots, 2 do
+		local s1, v1 = knots[j], knots[j + 1]
+		if u <= s1 then
+			local L = s1 - s
+			if L <= 0 then
+				return v1
+			end
+			local t = (u - s) / L
+			return v + (v1 - v) * t * t * (3 - 2 * t)
+		end
+		s, v = s1, v1
+	end
+	return v
+end
+
 -- The drop beside `sec`, a section about to be laid at the road's tip. `startRun`: each
 -- side's runoff as the section starts (its knots carry on from it). `P`: how to read it
 -- (the planner's own when nil).
@@ -1208,13 +1228,18 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		local tb = math.tan(knotAlong(b0, sec.b, u))
 		local rx, rz = math.cos(yaw), -math.sin(yaw)
 		local lanes = (if sec.wd then knotAlong(w0, sec.wd, u) else w0) * 0.5
-		local fan = if sec.fn then knotAlong(f0, sec.fn, u) else f0
+		local fan = if sec.fn then knotEased(f0, sec.fn, u) else f0
 		for _, side in { -1, 1 } do
 			local half = lanes + (if fan * side > 0 then math.abs(fan) else 0)
 			local w = knotAlong(startRun[side], (if side < 0 then sec.rl else sec.rr) :: { number }, u)
 			local inside = k ~= 0 and (k > 0) == (side < 0)
 			if inside then
-				w = math.min(w, math.max(T.InsideShare / math.abs(k) - half, 0)) -- as `Spline.runoffAt`
+				-- as `Spline.runoffAt`: and beside a fan, never under `FanGrass` (DR-15)
+				local limit = T.InsideShare / math.abs(k) - half
+				if fan * side > 0 then
+					limit = math.max(limit, math.min(w, Config.Road.FanGrass))
+				end
+				w = math.min(w, math.max(limit, 0))
 			end
 			-- the grass's outer edge, as `Spline.terrainY` has it
 			local edgeY = y + side * tb * (half + w * 0.5) - T.RoadLip
