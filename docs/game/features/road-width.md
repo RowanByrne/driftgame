@@ -4,9 +4,12 @@
 
 ## Goal
 
-The road eases narrower through tight cliff and twisty stretches and wider on the sweepers you drift
-(the plan said open sweepers and round hairpins: see step 2 for why that changed), then back to normal, so the road has a rhythm and the narrow bits feel committing. Not squiggly:
-it narrows where it makes sense and widens again (the user, 2026-12-11).
+The road changes width where a real mountain road does: narrow where it is cut into a steep cliffside,
+wide through tight hairpins and on the sweepers you drift over gentler ground, normal elsewhere; and the
+grass beside it follows its own ground on each side, with a deep apron outside a hairpin. Not squiggly:
+it narrows where it makes sense and widens again (the user, 2026-12-11). Then, sending step 2 back on
+2026-12-12: "research how road width changes irl ... larger depth and width in tight hairpins, and
+thinner sections on steep cliffsides. Also, logically apply these adjustments to the width of the grass".
 
 ## How it plays
 
@@ -20,21 +23,30 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
 1. **Width that eases smoothly along the road** (built): the width is one more eased track on the road's
    curve, sent with each section, and everything that reads the tarmac's edge reads it there. Where it
    narrowed was a stand-in: stretches of 500 to 1 000 studs, each narrow, normal or wide at random.
-2. **Narrow and wide where it fits the road** (built and measured): the stand-in replaced by the road's
-   own character (`SplineGen._width`):
-   - **narrow** on a tight cliff edge (gravel and a rail above the drop), a carved apex (rock to the
-     tarmac's edge), or a twisty stretch: a bend of radius 200 or less within 250 studs of the last
-     such bend's end, so a run of tight bends closes in from its second bend on
-   - **wide** on a sweeper you drift (radius 340 to 400). The gentler sweepers (600 to 2000) are about
-     40% of the road: widening them too left it wide for 53 to 73% of its length (measured), so they
-     stay normal
-   - **normal** on a round hairpin (radius 100 or less, turning 120 degrees or more; a narrow stretch
-     still holding carries on through it); on a tight hairpin (its shape is laid for 50); and anywhere else. The plan had
-     round hairpins wide, but widened (to 62, and to 56) the inside of a few crowded the ground the
-     road's own fill shapes there, and the barriers missed a drop or stood on level ground
-     (SplineGenTests, measured 2026-12-12); at 50 every barrier check passes
+2. **Narrow and wide where it fits the road** (built; sent back once and rebuilt from real roads): the
+   stand-in replaced by what a real mountain road does there (`SplineGen._width`):
+   - **wide** through a tight hairpin (radius 120 or less, turning 120 degrees or more): curve
+     widening, since a car's rear wheels track inside its fronts on a tight turn (road manuals widen
+     most on hairpins, on the inside or split, never only outside); and on a sweeper you drift (radius
+     340 to 400) where the mountain is not a cliffside. The gentler sweepers (600 to 2000) are about
+     40% of the road, and widening them too left it wide for 53 to 73% of its length, so they stay normal
+   - **narrow** where the road is cut into a cliffside: the mountain steep across the section
+     (`Ground.steepness` averaging `WidthSteep` 0.8 or more), a tight cliff edge (gravel and a rail above
+     the drop), or a carved apex (rock to the tarmac's edge). How tight a bend is no longer narrows it
+     on its own (the first build narrowed twisty runs; real roads narrow on the cliff, not the bends)
+   - **normal** anywhere else, and on a tight hairpin (its shape, its legs side by side, is laid for 50)
    - a narrow or wide stretch holds 200 studs past the section that set it, so it never flickers. The
      ease starts where the section does, so a hairpin widens through its entry.
+   - **The grass, each side its own** (`SplineGen._slopeRunoff`): a road cut across a slope has the cut
+     bank close on its uphill side and a shoulder on the fill on its downhill side, until the slope turns
+     to cliff. So the downhill side is 40 studs on shallow ground to 12 on steep, as before, and the
+     uphill side closes in 1.8 times sooner (`RunoffUphill`). On the outside of a bend tighter than 120
+     the grass is at least the APRON, 54 studs on shallow ground to 34 on steep (the user chose "wider
+     tarmac + deep apron" for "depth"), opening at the grass's usual quarter of a stud a stud.
+   - **Barriers through a hairpin** (`RoadDressing`): a tight bend running on past its section's end over
+     ground already falling there is read on 60 studs (`LookAhead`), the curve easing out; if its drop
+     reaches the hairpin's 15 there, it is railed now, since the next section cannot rail back into this
+     one. Wide hairpins left one such side half railed without it.
 3. **Barriers, trees, map and scoring follow the width:** checked and finished (most already follow from
    step 1: the K-rails, trees, edge-line scoring in hairpins and the road map's search).
 4. **Tune the narrowest and widest with the user.**
@@ -43,9 +55,14 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
 
 - The no-crossing clearance (`SplineGen.limits`) still uses the normal width: the widest road's extra 6
   studs a side fit inside the 20-stud `ClearanceGap`.
-- The generator's planning reads (the drop beside a section, the contour survey, a turn's fit) read the
-  normal width, so the width moves no other choice: the curve, mountainside and dressing are the road
-  they were.
+- The generator's planning reads (the contour survey, the clearance) read the normal width, so the width
+  moves no other choice of curve. The grass per side does change the cut and fill beside the road, so
+  roads from the same seed differ from before step 2's rebuild.
+- Two barrier cases found on roads outside the tests' own seeds, both rare: a tight hairpin whose
+  outside drop opens only in its last few studs can leave a fall shorter than `MinRun` inside its
+  run-out, so it takes no rail (seed 77, at normal width too: the user's run-out rule, T-334, and
+  `MinRun` cannot both hold there); and on the inside of a wide hairpin a rail can stand where the drawn
+  ground is level with the grass's edge, 0.1 studs short of falling (seed 1234).
 - A tight hairpin's own shape (`Road/TightHairpin.build`) is laid for the normal width, so a section with
   one aims for normal. Its island reads the width where it is.
 
@@ -60,10 +77,18 @@ In `Config.Road`:
 | `WidthWide` | 62 | studs, 8.7 car widths. First guess; also sizes the searches for the tarmac's edge |
 | `WidthRate` | 0.08 | studs of width per stud of road, averaged over an ease (1.5x at smoothstep's steepest) |
 | `WidthSweeperMax` | 400 | studs of radius, the gentlest sweeper that widens |
+| `WidthSteep` | 0.8 | the mountain's steepness across a section, averaged, from which it is a cliffside |
+| `WidthHairpin` | 120 | studs of radius, at most, for a tight hairpin (turning `WidthHairpinTurn` 120 degrees) |
 
-Measured on four 20 000-stud roads (seeds 3, 31337, 77, 1234): normal 52 to 64% of the length, wide 10
-to 17%, narrow 8 to 18%, easing between them the rest; 0.4 to 0.7 stretches off normal a km. A client's
-replay has the same width to the stud.
+In `Config.Spline.Ground`: `RunoffUphill` 1.8, `ApronRadius` 120, `Apron` {54, 34}. In
+`Config.Dressing.Barrier`: `LookAhead` 60.
+
+Measured on four 20 000-stud roads (seeds 3, 31337, 77, 1234): narrow 6 to 25% of the length (as steep
+as that mountain is), wide 20 to 38%, normal 33 to 52%, easing between them the rest; 0.4 to 0.7
+stretches off normal a km. Hairpins 54 to 62 studs wide at their middle (one met in a narrow stretch
+is still easing out of it), their outside grass 30 to 48. The two sides' grass differ by 1 to 6 studs
+at the median, 11 to 14 at the 90th percentile. A client's replay has the same width and grass to the
+stud.
 
 The width is eased (smoothstep) between its knots, like the runoff, so its slope is continuous. A change
 too big for one section carries on into the next.
@@ -100,9 +125,10 @@ drawn tarmac's edge vertices sit at `halfAt(s)`; the car's ground probe calls a 
 
 ## Where step 2 is (2026-12-12)
 
-Built and measured. The road checks, run in a playtest's server, match the normal-width baseline:
-SplineGenTests' barrier checks all pass once round hairpins keep the normal width (above). Steps 1 and
-2 go to the user together in the lane.
+Rebuilt from real roads after the user's send-back, and measured. The road checks, run in a playtest's
+server, match the normal-width baseline (the timing checks and the four that failed before DR-8 aside);
+SplineGenTests passes in full with wide hairpins once the barriers read a hairpin's drop on past its
+section (above). Steps 1 and 2 go to the user together in the lane.
 
 **The user's memory question (13 GB after a 12-hour playtest):** that playtest had hung starting (the
 Studio MCP plugin failed to load in PlayServer and PlayClient, in every lane that day). A parked run
