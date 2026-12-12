@@ -52,6 +52,8 @@ return {
 	-- deepest, round the apex, easing in and out over the turn (`SplineGen._fan`)
 	FanDepth = 26, -- studs: about the lanes' half again
 	FanInsideMin = 18, -- studs: the fan stops this far short of the bend's centre
+	FanGrass = 3, -- studs of grass, at least, beside a fan: its gravel step down, and a strip
+	FanTiltMargin = 3, -- degrees: a fan's edge leans no more than `MaxSurfaceTilt` less this
 	FanRate = 0.35, -- studs of fan per stud of road, averaged over its ease in and out
 	-- ITS PAINT (`SplineMesh`): the white edge line runs on along the fan's outer edge, a white
 	-- line stays where the lanes end, and white stripes cross the fan between them

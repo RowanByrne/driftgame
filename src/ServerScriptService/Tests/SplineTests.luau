@@ -419,6 +419,7 @@ function parts.terrain(check)
 	local missing, badWidth, worstRate, mixes, swaps, badSwaps, sameSides = 0, 0, 0, {}, 0, 0, 0
 	local rails, railsOnBendCliff, badRails, bendsOverCliff = 0, 0, 0, 0
 	local insideWorst, insideN = -math.huge, 0
+	local fanWorst, fanN = math.huge, 0 -- (DR-15)
 	local stretches = {}
 	local noSide, swapOutOfBand = 0, 0 -- a side at every point, and each change of sides in the band (T-189, T-261)
 	-- carved apexes (T-182): how many, how close, and what is either side of each
@@ -495,9 +496,17 @@ function parts.terrain(check)
 			local k = sp:curvatureAt(u)
 			if math.abs(k) > 1 / 400 and not inTightTurn(sp, u) then
 				local inside = if k > 0 then -1 else 1
-				local reach = (sp:halfAt(u, inside) + sp:runoffAt(u, inside)) * math.abs(k)
-				insideWorst = math.max(insideWorst, reach)
-				insideN += 1
+				if sp:fanAt(u) * inside > 0 then
+					-- A HAIRPIN'S FAN (DR-15) reaches past `InsideShare` by design: its tarmac and
+					-- the grass beside it stop `FanInsideMin` less `FanGrass` short of the centre
+					local short = 1 / math.abs(k) - sp:halfAt(u, inside) - sp:runoffAt(u, inside)
+					fanWorst = math.min(fanWorst, short)
+					fanN += 1
+				else
+					local reach = (sp:halfAt(u, inside) + sp:runoffAt(u, inside)) * math.abs(k)
+					insideWorst = math.max(insideWorst, reach)
+					insideN += 1
+				end
 			end
 		end
 		-- CARVED APEXES (T-182): wherever the inside grass is down to `CarvedGap`, the ground
@@ -599,6 +608,8 @@ function parts.terrain(check)
 		`{rails} pieces, {badRails} the wrong length; {railsOnBendCliff} of {bendsOverCliff} bends the fall line calls downhill outside have one (T-306: placed by the ground now)`
 	)
 	check("the inside of a bend keeps its grass short of the bend's centre", insideWorst <= T.InsideShare + 1e-6, `furthest the inside edge reaches: {fmt(insideWorst * 100, 1)}% of the way to the centre (limit {T.InsideShare * 100}%), {insideN} points on bends`)
+	local fanShort = Config.Road.FanInsideMin - Config.Road.FanGrass
+	check("a hairpin's fan and its grass stop short of the bend's centre", fanN == 0 or fanWorst >= fanShort - 1, `nearest {fmt(fanWorst, 1)} studs from the centre (at least {fanShort}), {fanN} points beside fans`)
 
 	-- The cross-section at a point
 	local gen = road(31337, 8000)

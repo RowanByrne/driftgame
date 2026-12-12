@@ -849,20 +849,59 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number)
 	if not a or b - a < 1 then
 		return
 	end
+	-- the inside: a left turn (k > 0) has its inside on the left
+	local inside = -dir
+	-- where it eases in and out, for a fan `depth` deep: each no longer than a third of the
+	-- room, the fan's deepest in between
+	local function shape(depth: number): (number, number, number, number)
+		local half = math.min(depth / R.FanRate * 0.5, (b - a) / 3)
+		local u1 = math.min(a + half, len - 3)
+		return math.max(a - half, 1), u1, math.max(b - half, u1 + 1), math.min(b + half, len - 1)
+	end
+	-- NO STEEPER AT ITS EDGE THAN THE CAR CAN STAND ON (`MaxSurfaceTilt`, less `FanTiltMargin`):
+	-- the inside of a turn on a grade climbs as much over a shorter way round, so the nearer
+	-- the fan's edge comes to the bend's centre the steeper it leans (`Spline.normalAt`'s
+	-- along-slope, read off the section's own knots, straight between them)
+	local _, _, _, _, g0, b0 = self.spline:tip()
+	local function along(v0: number, knots: { number }, u: number): (number, number)
+		local s, v = 0, v0
+		for j = 1, #knots, 2 do
+			local s1, v1 = knots[j], knots[j + 1]
+			if u <= s1 then
+				local L = s1 - s
+				local slope = if L > 0 then (v1 - v) / L else 0
+				return v + slope * (u - s), slope
+			end
+			s, v = s1, v1
+		end
+		return v, 0
+	end
+	local lanes = self.spline:laneWidthAt(self.spline.length) * 0.5
+	local most = math.tan(math.rad(R.MaxSurfaceTilt - R.FanTiltMargin))
+	local function standable(depth: number): boolean
+		local u0, u1, u2, u3 = shape(depth)
+		for u = u0, u3, 2 do
+			local f = if u < u1 then depth * (u - u0) / (u1 - u0) elseif u <= u2 then depth else depth * (u3 - u) / (u3 - u2)
+			local d = inside * (lanes + f)
+			local k = along(k0, sec.k, u)
+			local g = along(g0, sec.g, u)
+			local bank, bSlope = along(b0, sec.b, u)
+			local tb, cb = math.tan(bank), math.cos(bank)
+			local slope = (g + d * bSlope / (cb * cb)) / math.max(0.05, 1 + k * d)
+			if slope * slope + tb * tb > most * most then
+				return false
+			end
+		end
+		return true
+	end
 	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - R.FanInsideMin)
+	while depth >= R.FanPaintFrom and not standable(depth) do
+		depth -= 1
+	end
 	if depth < R.FanPaintFrom then
 		return
 	end
-	-- the inside: a left turn (k > 0) has its inside on the left
-	local inside = -dir
-	local ramp = depth / R.FanRate
-	-- in and out, each no longer than a third of the room, the fan's deepest in between
-	local room = b - a
-	local half = math.min(ramp * 0.5, room / 3)
-	local u0 = math.max(a - half, 1)
-	local u1 = math.min(a + half, len - 3)
-	local u2 = math.max(b - half, u1 + 1)
-	local u3 = math.min(b + half, len - 1)
+	local u0, u1, u2, u3 = shape(depth)
 	if not (u0 < u1 and u1 < u2 and u2 < u3 and u3 < len) then
 		return
 	end

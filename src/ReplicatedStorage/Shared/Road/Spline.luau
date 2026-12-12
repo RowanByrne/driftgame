@@ -790,6 +790,11 @@ function Spline.runoffAt(self: Spline, s: number, side: number): number
 	local k = self:curvatureAt(s)
 	if k ~= 0 and (k > 0) == (side < 0) then
 		local limit = Config.Spline.Terrain.InsideShare / math.abs(k) - self:halfAt(s, side)
+		-- (beside a hairpin's fan, DR-15, never less than `FanGrass`: the fan reaches into the
+		-- room the grass had, and with none the road's step down to it would go too)
+		if self:fanAt(s) * side > 0 then
+			limit = math.max(limit, math.min(w, Config.Road.FanGrass))
+		end
 		if w > limit then
 			w = math.max(limit, 0)
 		end
