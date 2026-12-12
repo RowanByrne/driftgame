@@ -9,13 +9,17 @@
 --   ease straight      if the road is still bending, back to straight at the road's own rate
 --   lead               straight, so no older road lies beside the leg out (`build`)
 --   leg in             `Parallel` studs straight: the upper leg's side by side run
---   the turn           ease to 1 / `Radius` over `Ease`, hold, ease out over `Ease`: exactly a
---                      half turn, so the leg out comes back parallel to the leg in
---   leg out            `Parallel` studs straight, beside the leg in
+--   the turn           a LOBE (DR-17): from the neck the road bends out, away from the leg
+--                      out, then round at 1 / `Radius`, then out and back to straight, easing
+--                      at the turn's own rate (1 / `Radius` over `Ease`); as hard out as brings
+--                      the legs' edges `NeckGap` apart at the neck, and round a half turn less
+--                      `Spread`, so the turn bulges wider than the legs and they part in a V
+--   leg out            `Parallel` studs straight, opening from the leg in by `Spread`
 --   diverge            a bend of `DivergeRadius` back the other way, away from the leg in, by
 --                      how far short of a half turn the next leg's heading is (within
---                      `DivergeDegrees`): a hairpin through the downhill side ends short of
---                      a half turn by twice the legs' tilt down the face
+--                      `DivergeDegrees`), less the V's `Spread`: a hairpin through the
+--                      downhill side ends short of a half turn by twice the legs' tilt down
+--                      the face
 --   run on             straight until the leg out is `clear` from the leg in's line, and the
 --                      island has handed back to the mountain
 --
@@ -130,7 +134,69 @@ end
 function TightHairpin.build(k0: number, g0: number, b0: number, dir: number, extra: number, grade: number, clear: number): any
 	local C, S = Config.TightHairpin, Config.Spline
 	local lo, hi = math.rad(C.DivergeDegrees[1]), math.rad(C.DivergeDegrees[2])
-	local theta = math.clamp(extra, lo, hi)
+	-- (the legs' V takes `Spread` of the way short of a half turn; the diverge bend the rest)
+	local spread = math.rad(C.Spread)
+	local theta = math.max(math.clamp(extra, lo, hi) - spread, 0)
+	-- THE LOBE (DR-17, the user's photo of a real one: "the in run and out run aligning very
+	-- close to each other, but the hairpin itself has more of a lobe or teardrop shape"): from the
+	-- neck each leg first bends OUT, away from the other, at up to the turn's own curvature, then
+	-- round the turn, so the turn bulges wider than the legs are apart. `kc` is how hard the legs
+	-- bend out (0 is the plain half circle); the road eases curvature at the turn's own rate
+	-- (1 / `Radius` over `Ease`). Knots from the neck (0, curvature 0); `H` holds the turn for the
+	-- whole to come to a half turn less the V.
+	local kt = 1 / C.Radius
+	local rate = kt / C.Ease
+	local function lobe(kc: number): { number }
+		local Ec, Em = kc / rate, (kc + kt) / rate
+		local H = (math.pi - spread + kc * Ec - Em * (kt - kc)) / kt
+		local k: { number } = {}
+		local u = 0
+		if kc > 1e-9 then
+			u += Ec
+			table.insert(k, u)
+			table.insert(k, -dir * kc)
+		end
+		u += Em
+		table.insert(k, u)
+		table.insert(k, dir * kt)
+		u += H
+		table.insert(k, u)
+		table.insert(k, dir * kt)
+		u += Em
+		table.insert(k, u)
+		table.insert(k, if kc > 1e-9 then -dir * kc else 0)
+		if kc > 1e-9 then
+			u += Ec
+			table.insert(k, u)
+			table.insert(k, 0)
+		end
+		return k
+	end
+	-- the legs' centre lines `Width` + `NeckGap` apart at the neck: as hard out as that takes
+	local function neck(kc: number): number
+		local xs, zs = trace(0, lobe(kc))
+		local n = #xs
+		return math.sqrt((xs[n] - xs[1]) ^ 2 + (zs[n] - zs[1]) ^ 2)
+	end
+	local want = Config.Road.Width + C.NeckGap
+	local kc = 0
+	if neck(0) > want then
+		local a, b = 0, kt
+		if neck(kt) > want then
+			a = kt
+		else
+			for _ = 1, 24 do
+				local m = (a + b) * 0.5
+				if neck(m) > want then
+					a = m
+				else
+					b = m
+				end
+			end
+		end
+		kc = a
+	end
+	local lobeKnots = lobe(kc)
 	local kd = 1 / C.DivergeRadius
 	local Td = transition(0, kd)
 	local Hd = theta / kd - Td
@@ -156,18 +222,11 @@ function TightHairpin.build(k0: number, g0: number, b0: number, dir: number, ext
 		table.insert(k, u)
 		table.insert(k, 0)
 		local sA = u
-		local kt = dir / C.Radius
-		local E = C.Ease
-		local H = math.pi * C.Radius - E -- the two easings turn E / R between them
-		u += E
-		table.insert(k, u)
-		table.insert(k, kt)
-		u += H
-		table.insert(k, u)
-		table.insert(k, kt)
-		u += E
-		table.insert(k, u)
-		table.insert(k, 0)
+		for j = 1, #lobeKnots, 2 do
+			table.insert(k, sA + lobeKnots[j])
+			table.insert(k, lobeKnots[j + 1])
+		end
+		u = sA + lobeKnots[#lobeKnots - 1]
 		local sB = u
 		u += C.Parallel
 		table.insert(k, u)
@@ -268,10 +327,14 @@ function TightHairpin.island(spline: any, e: Entry): Island
 	local bx, bz = spline:planAt(e.sB)
 	local ox, oz = (ax + bx) * 0.5, (az + bz) * 0.5
 	local dx, dz = bx - ax, bz - az
-	local D = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
-	local xx, xz = dx / D, dz / D
 	local yaw = spline:yawAt(e.sA)
 	local yx, yz = math.sin(yaw), math.cos(yaw) -- back along the leg in: away from the tip
+	-- across: square to the leg in, toward the leg out (the rungs `build`'s hand-back is
+	-- measured on; the leg out leaves it in a V, DR-17, so not along the neck)
+	local xx, xz = yz, -yx
+	if xx * dx + xz * dz < 0 then
+		xx, xz = -xx, -xz
+	end
 	local apex = (e.sA + e.sB) * 0.5
 	local isl: any = {
 		entry = e,

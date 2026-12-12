@@ -86,7 +86,8 @@ local function road(dir: number)
 	sp.mountain = Ground.field(SEED, origin, 0)
 	sp:append({ len = 300, k = { 300, 0 }, g = { 40, GRADE, 300, GRADE }, b = { 300, 0 } })
 	local s0 = sp.length
-	local sec = TightHairpin.build(0, GRADE, 0, dir, math.rad(30), GRADE, CLEAR)
+	-- (the shape's grade as the planner gives it: the face's, never steeper than `Grade`)
+	local sec = TightHairpin.build(0, GRADE, 0, dir, math.rad(30), math.sign(GRADE) * math.min(math.abs(GRADE), Config.TightHairpin.Grade), CLEAR)
 	sp:append(sec)
 	sp:append({ len = 300, k = { 300, 0 }, g = { 300, GRADE }, b = { 300, 0 } })
 	return sp, sec, s0
@@ -106,15 +107,36 @@ local function run(check, log, opts)
 		for s = s0, s0 + sec.len, 1 do
 			kmax = math.max(kmax, math.abs(sp:curvatureAt(s)))
 		end
-		local lo, hi = math.huge, 0
+		-- (the legs: `NeckGap` between their edges at the neck, opening steadily in a V of `Spread`)
+		local neck, far, steady = math.huge, 0, true
+		local last = 0
 		for u = 0, C.Parallel, 4 do
 			local ax, az = sp:planAt(e.sA - u)
 			local bx, bz = sp:planAt(e.sB + u)
 			local d = math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
-			lo, hi = math.min(lo, d), math.max(hi, d)
+			if u == 0 then
+				neck = d
+			elseif d < last - 0.05 then
+				steady = false
+			end
+			last, far = d, d
+		end
+		local opens = far - neck
+		local wantOpen = 2 * C.Parallel * math.sin(math.rad(C.Spread) * 0.5)
+		-- (the lobe: wider across than the legs are apart at the neck, measured square to the axis)
+		local nx, nz = sp:planAt(e.sA)
+		local mx, mz = sp:planAt(e.sB)
+		local ux, uz = (mx - nx) / neck, (mz - nz) / neck
+		local wMin, wMax = math.huge, -math.huge
+		for s = e.sA, e.sB, 1 do
+			local px, pz = sp:planAt(s)
+			local w = (px - nx) * ux + (pz - nz) * uz
+			wMin, wMax = math.min(wMin, w), math.max(wMax, w)
 		end
 		check(`{way}: the turn is {C.Radius} studs`, math.abs(1 / kmax - C.Radius) < 0.5, `tightest {fmt(1 / kmax, 2)} studs, {fmt(sec.len, 0)} studs of shape`)
-		check(`{way}: the legs run side by side`, hi - lo < 1 and lo > 2 * C.Radius - 2 and lo < 2 * C.Radius + 6, `centre lines {fmt(lo, 1)} to {fmt(hi, 1)} apart over {C.Parallel} studs`)
+		check(`{way}: the legs come close at the neck`, math.abs(neck - (Config.Road.Width + C.NeckGap)) < 1.5, `centre lines {fmt(neck, 1)} apart (want {Config.Road.Width + C.NeckGap})`)
+		check(`{way}: the legs open in a V from the neck`, steady and math.abs(opens - wantOpen) < 3, `{fmt(opens, 1)} studs wider after {C.Parallel} (want {fmt(wantOpen, 1)})`)
+		check(`{way}: the turn bulges past the neck`, wMax - wMin >= neck + 10, `lobe {fmt(wMax - wMin, 1)} across, neck {fmt(neck, 1)}`)
 		-- the leg out at the shape's end, from the leg in's line
 		local ax, az = sp:planAt(e.sIn)
 		local bx, bz = sp:planAt(e.sA)
