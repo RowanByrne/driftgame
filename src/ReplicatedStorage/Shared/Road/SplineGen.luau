@@ -892,6 +892,9 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: n
 	local inside = -dir
 	local carried = a <= 1 and f0 * inside > 0 -- the same hairpin, on from the last section
 	local runsOn = b >= len - 1 -- still tight at the section's end
+	-- (a tight hairpin's lobe fans nearer its centre, where an edge moving along the road swings
+	-- across the ground faster by as much: eased at `FanTipRate`, DR-17)
+	local rate = if insideMin then R.FanTipRate else R.FanRate
 	-- the knots for a fan `depth` deep, from `f0`: in order, the last at `len`. EVERY CHANGE AT
 	-- NO MORE THAN `FanRate`: a knot that would come sooner is put later (or, past the section,
 	-- left for the next to carry on), so the fan's edge never steps
@@ -900,11 +903,11 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: n
 		-- (in and out within the tight stretch itself, where the grass inside the bend is still
 		-- its narrow strip: eased on past it, a fan's edge curved away under wide grass faster
 		-- than the drawn ground follows, most of a stud off at its outer edge, measured)
-		local ease = depth / R.FanRate
+		local ease = depth / rate
 		local ks: { number } = {}
 		local lastU, lastV = 0, f0
 		local function add(u: number, v: number)
-			u = math.max(u, lastU + math.max(math.abs(v - lastV) / R.FanRate, 0.5))
+			u = math.max(u, lastU + math.max(math.abs(v - lastV) / rate, 0.5))
 			if u <= len - 0.5 then
 				table.insert(ks, u)
 				table.insert(ks, v)
@@ -970,7 +973,7 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: n
 	end
 	-- (no deeper than it can ease in and out of within the tight stretch, at `FanRate`)
 	local eases = (if carried then 0 else 1) + (if runsOn then 0 else 1)
-	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - (insideMin or R.FanInsideMin), if eases > 0 then math.floor(R.FanRate * (b - a) / eases * 0.9) else R.FanDepth)
+	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - (insideMin or R.FanInsideMin), if eases > 0 then math.floor(rate * (b - a) / eases * 0.9) else R.FanDepth)
 	local ks = knotsFor(math.max(depth, 0))
 	while depth >= R.FanPaintFrom and not standable(ks) do
 		depth -= 1

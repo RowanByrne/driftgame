@@ -647,10 +647,7 @@ groundAt = function(ctx: Context, x: number, z: number): (number, number, number
 					-- the stretch on the inside of a bend, less on the outside (as `d` from a
 					-- centre of turn `1 / k` off); this, not the square, says which runoff
 					-- width and which height of road it is beside
-					-- (no nearer the centre than 0.15 of the way: a tight hairpin's lobe fans to
-					-- `FanTipMin` from it, 0.225 of its radius, DR-17; ordinary bends' fans stop
-					-- past 0.4, so the 0.3 this was until then never reached them)
-					ds /= math.max(1 + st.k * d, 0.15)
+					ds /= math.max(1 + st.k * d, 0.3)
 					local ua = if L > 0 then math.clamp(ds / L, 0, 1) else 0
 					local side = if d < 0 then -1 else 1
 					local w = if side < 0 then st.wl + (st.nwl - st.wl) * ua else st.wr + (st.nwr - st.wr) * ua
