@@ -47,8 +47,36 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
      ground already falling there is read on 60 studs (`LookAhead`), the curve easing out; if its drop
      reaches the hairpin's 15 there, it is railed now, since the next section cannot rail back into this
      one. Wide hairpins left one such side half railed without it.
-3. **Barriers, trees, map and scoring follow the width:** checked and finished (most already follow from
-   step 1: the K-rails, trees, edge-line scoring in hairpins and the road map's search).
+   (Steps 1 and 2 were approved together and merged, b7c476f, 2026-12-12. The user then sent photos of
+   real hairpins, so the hairpin's extra room became its own step, below; it replaces the wide hairpin
+   lanes and the outside apron described above.)
+3. **Hairpin fans** (DR-15, built): from the user's photos of real hairpins (Japanese touge and
+   Taiwanese switchbacks): the tarmac FANS OUT on the inside of a round hairpin, a deep paved bowl
+   painted with white stripes, the barrier close on the outside, a small grass island in the middle.
+   - **The lanes stay normal through a round hairpin** (radius 120 or less, turning 100 degrees or
+     more in one section: a switchback's hairpins turn about 115 each), and the room is the FAN: extra
+     tarmac on the inside only (`Section.fn`, signed; `SplineGen._fan`), `FanDepth` 26 studs round the
+     held arc, easing in from where the bend tightens past half its hold and out where it eases back,
+     at about `FanRate` 0.35 studs a stud; never nearer than `FanInsideMin` 18 to the bend's centre.
+   - **Never steeper at its edge than the car can stand on**: the inside of a turn on a grade climbs as
+     much over a shorter way round, so a fan's edge near the centre leaned up to 43 degrees; each fan
+     is made only as deep as keeps its edge within `MaxSurfaceTilt` less 3 degrees (measured: most 26,
+     the steepest hairpins 9 to 24).
+   - **A strip of grass beside it**, `FanGrass` 3 studs (with the road's gravel step down): the fan
+     takes the room the inside grass had (`InsideShare`), and with none the step went too.
+   - **Its paint**: the image's white edge line runs on along the fan's outer edge (each side's edge is
+     mapped stud for stud from wherever it is); a white line stays where the lanes end; white stripes
+     cross the fan every `FanStripeEvery` 9 studs of road. Drawn as flat parts like the centre line's
+     dashes (`SplineMesh`), not mesh: a fanned hairpin's chunk is the heaviest there is, and its paint
+     as mesh put it 292 triangles past the mesh budget's spare room.
+   - **No barrier beside a fan** (`RoadDressing`): as on the real ones, the barrier is on the outside;
+     the inside is the paved bowl round its island (a rail along the fan read the road's own fill as
+     a drop). The outside APRON tried in step 2's rebuild is gone (the photos have the barrier close
+     outside).
+   - **Every reading of the tarmac's edge takes a side** (`Spline:halfAt(s, side)`): the car's ground,
+     walls and barriers, the drawn ground, the mesh, the trees, the dressing and the checks.
+   - A hairpin barrier whose fall at the exit is a little short of `MinRun` inside its run-out may run on
+     one reading (`Sample`, 4 studs) to make it, within the run-out the user set (T-334).
 4. **Tune the narrowest and widest with the user.**
 
 ## Left out
@@ -58,11 +86,10 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
 - The generator's planning reads (the contour survey, the clearance) read the normal width, so the width
   moves no other choice of curve. The grass per side does change the cut and fill beside the road, so
   roads from the same seed differ from before step 2's rebuild.
-- Two barrier cases found on roads outside the tests' own seeds, both rare: a tight hairpin whose
-  outside drop opens only in its last few studs can leave a fall shorter than `MinRun` inside its
-  run-out, so it takes no rail (seed 77, at normal width too: the user's run-out rule, T-334, and
-  `MinRun` cannot both hold there); and on the inside of a wide hairpin a rail can stand where the drawn
-  ground is level with the grass's edge, 0.1 studs short of falling (seed 1234).
+- A barrier case found on a road outside the tests' own seeds, rare: a tight hairpin whose outside drop
+  opens only in its last few studs can leave a fall shorter than `MinRun` inside its run-out, so it
+  takes no rail (seed 77, at normal width too: the user's run-out rule, T-334, and `MinRun` cannot both
+  hold there).
 - A tight hairpin's own shape (`Road/TightHairpin.build`) is laid for the normal width, so a section with
   one aims for normal. Its island reads the width where it is.
 
