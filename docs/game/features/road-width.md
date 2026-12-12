@@ -93,6 +93,17 @@ In a lane, on a run: `spline:widthAt(s)` sampled along the road shows the stretc
 drawn tarmac's edge vertices sit at `halfAt(s)`; the car's ground probe calls a point tarmac exactly out to
 `halfAt(s)`. `SplineTests` and friends still pass on hand-made roads (no `wd`: 50 throughout).
 
+## Where step 2 is (2026-12-12)
+
+Measured in Edit (the code loaded fresh from the synced scripts, playtests hanging that day): widths
+above, replay exact. Of the road checks, SplineTests passes but for its timing check (failing before
+DR-8 too); SplineGenTests fails two rail checks on the new widths: 2 of 4639 rail points with the drawn
+ground 0.1 studs short of falling, and one hairpin side with a big drop under 90% railed. Left: find
+why, re-run GroundTests, SplineMeshTests, SplineWorldTests, GroveTests, OffRoadTests,
+RunoffGroundTests, TightHairpinTests, HairpinTests and ScandiFlickTests against the baseline, then put
+steps 1 and 2 up together in the lane. The user's memory question (13 GB after a 12-hour hung
+playtest): a read of the code found nothing that grows while idle; it needs a measured playtest.
+
 ## Open questions
 
 - The narrowest and widest (step 4).
