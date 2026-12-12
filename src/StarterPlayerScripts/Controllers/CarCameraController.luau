@@ -608,37 +608,28 @@ local function roadShortfall(view: View, eye: Vector3): number
 	local back = math.max((view.position - eye):Dot(fwd), 0)
 	local every = math.max(Cam.RoadLiftSample or 8, 1)
 	local first = road.firstSample * road.step
-	-- The road's height on a grid that slides with the car: from the eye to `ahead` past it.
-	local behind = math.floor(back / every)
+	-- The road's height on a grid that slides with the car, from the car to `ahead` past it.
 	local n = math.floor(ahead / every)
 	local xs, hs = {}, {}
-	for j = -behind, n do
+	for j = 0, n do
 		local s = along + sign * j * every
 		if s < first or s > road.length then
-			if j > 0 then
-				break -- not laid yet: nothing there to see
-			end
-		else
-			table.insert(xs, j * every + back) -- distance from the eye, along the road
-			table.insert(hs, road:heightAt(s))
+			break -- not laid yet, or let go behind the barrier: nothing there to see
 		end
+		table.insert(xs, j * every + back) -- distance from the eye, along the road
+		table.insert(hs, road:heightAt(s))
 	end
 	-- The road under the car, carried back to the eye along its own grade.
 	local plane = road:heightAt(along) - sign * road:gradeAt(along) * back
 	-- Both points AHEAD of the car: the road behind it is not what hides the road in front,
 	-- and in a dip it would count against the car's own plane road that is in fact below the
-	-- eye (measured: a -10 into +10 dip lifted the camera 5 studs until this).
+	-- eye (measured: a -10 into +10 dip lifted the camera 5 studs while it did).
 	local most = 0
-	for t = 1, #xs do
-		local xT = xs[t]
-		if xT > back + EPS then
-			local hT = hs[t]
-			for u = 1, t - 1 do
-				local xU, hU = xs[u], hs[u]
-				if xU >= back - EPS then
-					most = math.max(most, hU - (hT - hU) * xU / (xT - xU) - plane)
-				end
-			end
+	for t = 2, #xs do
+		local xT, hT = xs[t], hs[t]
+		for u = 1, t - 1 do
+			local xU, hU = xs[u], hs[u]
+			most = math.max(most, hU - (hT - hU) * xU / (xT - xU) - plane)
 		end
 	end
 	return most
