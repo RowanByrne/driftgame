@@ -722,7 +722,8 @@ end
 --           radius or less) within `WidthTwistyGap` of the last one's end, so the first bend
 --           of a run of them is normal and the road closes in from the second on
 --   WIDE    a round hairpin (`WidthHairpin` radius or less, turning `WidthHairpinTurn`
---           degrees or more), or an open sweeper (`WidthSweeper` radius or more)
+--           degrees or more), or a sweeper you drift (`WidthSweeper` to `WidthSweeperMax`
+--           radius; the gentler sweepers are most of the road, so they stay normal)
 --   NORMAL  anything else
 -- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
 -- stretch never flickers; a new narrow or wide aim takes over at once. A tight hairpin's own
@@ -761,7 +762,7 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 		want = R.WidthWide
 	elseif sec.gl or carved or (tightBend and s0 - memo.tightEnd <= R.WidthTwistyGap) then
 		want = R.WidthNarrow
-	elseif radius >= R.WidthSweeper and radius < math.huge then
+	elseif radius >= R.WidthSweeper and radius <= R.WidthSweeperMax then
 		want = R.WidthWide
 	end
 	if tightBend then

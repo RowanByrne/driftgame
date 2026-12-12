@@ -57,7 +57,9 @@ return {
 	WidthTwistyGap = 250, -- studs from one tight bend's end to the next's start, at most
 	WidthHairpin = 100, -- studs of radius, at most, for a round hairpin...
 	WidthHairpinTurn = 120, -- ...turning this many degrees or more
-	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)
+	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)...
+	WidthSweeperMax = 400, -- ...and at most: the sweepers you drift. Gentler ones (600 to 2000) are
+	-- most of the road, and widening them too left it wide two thirds of the way (measured)
 	WidthHold = 200, -- studs a narrow or wide stretch holds past the section that set it
 	Thickness = 12, -- studs of slab under a parts copy of the road (`Road/SplineParts`)
 	SurfaceY = 0, -- world Y of the road's start

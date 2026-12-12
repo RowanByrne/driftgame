@@ -25,8 +25,9 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
    - **narrow** on a tight cliff edge (gravel and a rail above the drop), a carved apex (rock to the
      tarmac's edge), or a twisty stretch: a bend of radius 200 or less within 250 studs of the last
      such bend's end, so a run of tight bends closes in from its second bend on
-   - **wide** on a round hairpin (radius 100 or less, turning 120 degrees or more) and an open sweeper
-     (radius 340 or more)
+   - **wide** on a round hairpin (radius 100 or less, turning 120 degrees or more) and a sweeper you
+     drift (radius 340 to 400). The gentler sweepers (600 to 2000) are about 40% of the road: widening
+     them too left it wide for 53 to 73% of its length (measured), so they stay normal
    - **normal** anywhere else, and on a tight hairpin (its shape is laid for 50)
    - a narrow or wide stretch holds 200 studs past the section that set it, so it never flickers. The
      ease starts where the section does, so a hairpin widens through its entry.
@@ -54,6 +55,10 @@ In `Config.Road`:
 | `WidthNarrow` | 40 | studs, 5.6 car widths. First guess, to tune with the user |
 | `WidthWide` | 62 | studs, 8.7 car widths. First guess; also sizes the searches for the tarmac's edge |
 | `WidthRate` | 0.08 | studs of width per stud of road, averaged over an ease (1.5x at smoothstep's steepest) |
+| `WidthSweeperMax` | 400 | studs of radius, the gentlest sweeper that widens |
+
+Measured on three 20 000-stud roads (seeds 3, 31337, 77): normal 40 to 53% of the length, wide 17 to
+29%, narrow 8 to 16%, easing between them the rest; 0.5 to 0.8 changes a km.
 
 The width is eased (smoothstep) between its knots, like the runoff, so its slope is continuous. A change
 too big for one section carries on into the next.
