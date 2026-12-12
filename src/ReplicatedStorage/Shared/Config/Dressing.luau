@@ -29,7 +29,7 @@ return {
 		-- should end where the bend straightens, not run on into the next turn
 		HairpinRunOut = 15,
 		MinRun = 40, -- studs: no shorter piece of rail (except one carrying on across a section's end)
-		-- studs read on past a section's end, the bend held, where a tight bend runs on over ground
+		-- studs read on past a section's end, the bend easing out, where a tight bend runs on over ground
 		-- just starting to fall (DR-8, `RoadDressing._dropAhead`)
 		LookAhead = 60,
 	},

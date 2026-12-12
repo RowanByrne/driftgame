@@ -140,16 +140,18 @@ function RoadDressing.dress(self: Dresser, sec: Spline.Section)
 end
 
 -- The most the ground falls on `side` over the `LookAhead` studs past `sec`'s end, the
--- section read on with its curve, grade, bank, width and runoff held as they end (DR-8).
+-- section read on with its curve easing out to straight and its grade, bank, width and
+-- runoff held as they end (DR-8).
 function RoadDressing._dropAhead(self: Dresser, sec: Spline.Section, side: number): number
 	local B = Config.Dressing.Barrier
 	local sp = self.gen.spline
 	local on = table.clone(sec)
 	on.len = sec.len + B.LookAhead
-	-- (the curve held at its last curvature: the walk ends at its last knot)
+	-- (the curve easing out to straight, as a road out of a hairpin does: held at a hairpin's
+	-- curvature, its inside wraps round and reads no drop at all)
 	on.k = table.clone(sec.k)
 	table.insert(on.k, on.len)
-	table.insert(on.k, sec.k[#sec.k])
+	table.insert(on.k, 0)
 	local startRun = { [-1] = sp:runoffRaw(sp.length, -1), [1] = sp:runoffRaw(sp.length, 1) }
 	local drops = self.gen:sideDrops(on, startRun, B)
 	local most = -math.huge
@@ -241,7 +243,7 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				tight = tight or (carried and tightIn)
 				-- A TIGHT BEND RUNNING ON PAST THE SECTION'S END over ground already falling there
 				-- (DR-8): its drop may only reach `HairpinDrop` in the next section, which cannot
-				-- rail back into this one. Read on `LookAhead` studs, the bend held as it ends: if
+				-- rail back into this one. Read on `LookAhead` studs, the bend easing out: if
 				-- the drop reaches `HairpinDrop` there, it is railed now and carried on (`bendOut`)
 				local tail = tight and j == n and most < B.HairpinDrop and drop[n] >= B.FallDrop and self:_dropAhead(sec, side) >= B.HairpinDrop
 				if carried or (side == dir and most >= B.CornerDrop) or (tight and most >= B.HairpinDrop) or tail then
