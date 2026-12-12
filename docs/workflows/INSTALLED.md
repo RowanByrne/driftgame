@@ -12,6 +12,4 @@ them from Rocco, not by hand.
 - The game's own rules (`docs/game/PROJECT.md`, Game-only rules) win over every workflow.
 - Cards are tagged with the workflows they use: `rocco show <card>` lists what to read, in order.
 
-| Topic | Workflow | When | |
-|---|---|---|---|
-| `ui/icons` | [Google icons](ui.icons.md) v2.0.0, by Byrned_ | Adding or changing icons: buttons, menus, the HUD, currencies, settings, inventory slots, map markers | adds to UI (`ui`) |
+None added yet.
