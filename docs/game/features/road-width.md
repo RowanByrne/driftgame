@@ -99,7 +99,9 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
    - **The grade** through the shape is 0.05 at most (0.075 before): with about 240 studs of road
      between the legs at the neck, 0.075 would make the island there a 45-degree wall; 0.05 makes it 34.
    - **The fan** fills the lobe's inside on the turn's own side (not where the legs bend out), down to
-     `FanTipMin` (9) from the lobe's centre: the island ends in a round tip as wide as the neck.
+     `FanTipMin` (9) from the lobe's centre: the island ends in a round tip as wide as the neck. It
+     eases at `FanTipRate` (0.17, half an ordinary fan's): so near the lobe's centre an edge eased at
+     the ordinary rate swept across the ground faster than the drawn ground followed (a stud off).
 5. **Tune the narrowest and widest with the user.**
 
 ## Left out
