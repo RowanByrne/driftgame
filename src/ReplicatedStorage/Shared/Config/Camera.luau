@@ -333,12 +333,10 @@ local Camera = {
 	-- road at all.
 	RoadLiftAhead = 120, -- studs past the car the road is read to. OURS (DR-14)
 	RoadLiftSample = 8, -- studs between the heights read along it. OURS (DR-14)
-	RoadLiftKeep = 10, -- studs the eye wants to stand above every line through two points of
-	-- the road ahead. On a plane -- a straight climb, the flat, a straight descent -- it
-	-- already stands 16 to 27 above, so only a top asks for more. OURS (DR-14)
-	RoadLiftFree = 1, -- studs of shortfall ignored, so the road's small undulations do
-	-- nothing. OURS (DR-14)
-	RoadLiftShare = 1, -- share of the shortfall the camera rises by. OURS (DR-14)
+	RoadLiftFree = 1, -- studs of a top in the eye's way ignored, so the road's small
+	-- undulations do nothing. OURS (DR-14)
+	RoadLiftShare = 1, -- studs the camera rises by per stud a top stands in the eye's way
+	-- (above the road under the car, carried back to the eye). OURS (DR-14)
 	RoadLiftMax = 14, -- studs. OURS (DR-14). The most the camera is raised by
 	RoadLiftRiseRate = 3, -- per second. OURS (DR-14). How fast it climbs: a 333 ms time
 	-- constant, so it is up before the car reaches the top

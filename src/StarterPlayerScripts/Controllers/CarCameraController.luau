@@ -558,17 +558,21 @@ end
 -- picture. It is not hidden, it is skimmed. Seeing it means the eye looking DOWN the far side,
 -- as it looks down a flat road, and that takes height.
 --
--- So "a certain elevation above the road", made exact: for every point of the road out to
--- `RoadLiftAhead` studs past the car, and every bit of road between the eye and it, the line
--- through the two carried back to the eye -- the eye wants to be `RoadLiftKeep` studs above
--- every such line. On a straight climb, the flat or a straight descent each line is the road
--- itself and the eye already sits 16 to 27 studs above it, so the answer is nothing and the
--- camera is the approved one bit for bit. Only a top -- a crest, or a descent tipping over
--- into a steeper one -- asks for height. The road's own profile along its length, off the
--- curve (`Road/Spline`): never a ray and never the car's own height, so the springs and a
--- jump cannot move it, and every machine gets the same answer. Less `RoadLiftFree`, times `RoadLiftShare`, capped at `RoadLiftMax`,
--- that is how many studs the camera is raised. It rises at `RoadLiftRiseRate` and comes back
--- down slower at `RoadLiftFallRate`, so it is up before the top and does not bob.
+-- So "a certain elevation above the road", made exact. Take every point of the road out to
+-- `RoadLiftAhead` studs past the car and every bit of road between the eye and it, and carry
+-- the line through the two back to where the eye stands. On road that is one plane -- a
+-- straight climb, the flat, a straight descent -- every such line IS the road under the car,
+-- carried back, and the eye already sits its own approved height above it. Over a top the
+-- line from the road beyond through the top rises back steeply, ABOVE the road under the car:
+-- how far above is how much the top is in the way, and that is what the camera is raised by.
+-- Less `RoadLiftFree`, times `RoadLiftShare`, capped at `RoadLiftMax`. So a climb, the flat,
+-- a dip and a straight descent ask for nothing and the camera there is the approved one bit
+-- for bit; only a top -- a crest, or a descent tipping over into a steeper one -- asks for
+-- height, and it keeps asking until the eye itself is past the top. The road's own profile
+-- along its length, off the curve (`Road/Spline`): never a ray and never the car's own
+-- height, so the springs and a jump cannot move it, and every machine gets the same answer.
+-- It rises at `RoadLiftRiseRate` and comes back down slower at `RoadLiftFallRate`, so it is
+-- up before the top and does not bob.
 --
 -- The answer is continuous as the car moves (the road is read on a grid that slides with the
 -- car, and the most of continuous things is continuous), and eased on top.
@@ -584,9 +588,10 @@ end
 -- it. No top ahead, no road at all, or `RoadLiftShare` at 0: no lift, and the camera is bit
 -- for bit the one without this.
 
--- How many studs higher the eye at `eye` would have to be to stand `RoadLiftKeep` above every
--- line through two points of the road out to `RoadLiftAhead` past the car; 0 when it already
--- does, or with no road. Worked in the road's own profile: distance along it against height.
+-- How far a top ahead stands in the eye's way, in studs: the most that any line through two
+-- points of the road (out to `RoadLiftAhead` past the car), carried back to where the eye
+-- stands, rises above the road under the car carried back the same way. 0 on a plane, in a
+-- dip, or with no road. Worked in the road's own profile: distance along it against height.
 local function roadShortfall(view: View, eye: Vector3): number
 	local road, along = view.road, view.along
 	local ahead = Cam.RoadLiftAhead or 0
@@ -602,7 +607,6 @@ local function roadShortfall(view: View, eye: Vector3): number
 	-- Where the eye stands along the road: how far behind the car it is, measured along it.
 	local back = math.max((view.position - eye):Dot(fwd), 0)
 	local every = math.max(Cam.RoadLiftSample or 8, 1)
-	local keep = Cam.RoadLiftKeep or 0
 	local first = road.firstSample * road.step
 	-- The road's height on a grid that slides with the car: from the eye to `ahead` past it.
 	local behind = math.floor(back / every)
@@ -619,27 +623,20 @@ local function roadShortfall(view: View, eye: Vector3): number
 			table.insert(hs, road:heightAt(s))
 		end
 	end
-	-- For each point ahead and each bit of road before it, the line through the two, carried
-	-- back to where the eye stands: the eye wants to be `keep` above every such line. On road
-	-- that is a plane -- a straight climb, the flat, a straight descent -- every line IS the
-	-- road, and the eye already sits its own height above it. Over a top the line from the
-	-- road beyond through the top rises steeply back toward the eye, and that is the height
-	-- it takes to look down the far side rather than skim it.
-	local most = -math.huge
+	-- The road under the car, carried back to the eye along its own grade.
+	local plane = road:heightAt(along) - sign * road:gradeAt(along) * back
+	local most = 0
 	for t = 1, #xs do
 		local xT = xs[t]
 		if xT > back + EPS then -- only road ahead of the car is a target
 			local hT = hs[t]
 			for u = 1, t - 1 do
 				local xU, hU = xs[u], hs[u]
-				most = math.max(most, hU - (hT - hU) * xU / (xT - xU) + keep)
+				most = math.max(most, hU - (hT - hU) * xU / (xT - xU) - plane)
 			end
 		end
 	end
-	if most == -math.huge then
-		return 0
-	end
-	return math.max(most - eye.Y, 0)
+	return most
 end
 
 local function stepLift(rig, dt: number, view: View)
