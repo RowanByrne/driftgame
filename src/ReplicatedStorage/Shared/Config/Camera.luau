@@ -338,8 +338,10 @@ local Camera = {
 	RoadLiftShare = 1, -- studs the camera rises by per stud a top stands in the eye's way
 	-- (above the road under the car, carried back to the eye). OURS (DR-14)
 	RoadLiftMax = 14, -- studs. OURS (DR-14). The most the camera is raised by
-	RoadLiftRiseRate = 3, -- per second. OURS (DR-14). How fast it climbs: a 333 ms time
-	-- constant, so it is up before the car reaches the top
+	RoadLiftRiseRate = 2, -- per second. OURS (DR-14). How fast it climbs: a 500 ms time
+	-- constant. Measured against 3, it shows the far side all but as well (93 pixels of the
+	-- 60 studs past the top, 40 studs short of it, against 95) and moves the eye at most 0.26
+	-- studs a frame rather than 0.38
 	RoadLiftFallRate = 1, -- per second. OURS (DR-14). How fast it comes back down: slower
 	-- than the climb, so a rolling road settles the camera high rather than bobbing it
 	-- THE FRAMING (T-291): "I want the car to sit lower on the screen, closer to the bottom".
