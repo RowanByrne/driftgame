@@ -32,15 +32,15 @@ local SEEDS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } -- `Rang
 local LENGTH = 50000 -- studs
 local ORIGIN = { x = 0, y = 0, z = 0, yaw = 0 }
 local STEP = 8 -- studs between readings of the ground
--- main's road before the switch (commit b7c476f), the first 20 000 studs of seeds 1 to 4 from
+-- main's road before the switch (commit 8d9ad0f), the first 20 000 studs of seeds 1 to 4 from
 -- the origin, fingerprinted as `RoadShapeTests` does (seed 7 is Studio's recorded drive here,
 -- so it is not among them)
 local TODAY_LENGTH = 20000
 local TODAY = {
-	[1] = "006d7c4331b13c0f",
-	[2] = "35932f3a0211e792",
-	[3] = "0f44d6d25aa547c9",
-	[4] = "2f6c09ba39cadc48",
+	[1] = "4a360128754c293d",
+	[2] = "6c3f8bd7075b2075",
+	[3] = "21395a6b57afc619",
+	[4] = "0adf84062ea2b0dd",
 }
 
 local function fmt(x: number, p: number?): string
@@ -115,9 +115,42 @@ local function earthwork(gen, spans)
 	return { n = n, studs = n * STEP, over = over, cut = cut, fill = fill, longest = longest }
 end
 
-local function fingerprint(sections)
-	local RoadShapeTests = require(ServerScriptService.Tests.RoadShapeTests)
-	return RoadShapeTests._fingerprint(sections)
+-- `RoadShapeTests`' fingerprint of every section's numbers (copied: it keeps it to itself)
+local function fingerprint(sections): string
+	local h1, h2 = 7, 11
+	local function feed(text: string)
+		for i = 1, #text do
+			local b = string.byte(text, i)
+			h1 = (h1 * 131 + b) % 2147483647
+			h2 = (h2 * 137 + b) % 2147483629
+		end
+	end
+	local function walkValue(v)
+		local t = type(v)
+		if t == "number" then
+			feed(string.format("%.17g;", v))
+		elseif t == "table" then
+			local keys = {}
+			for k in v do
+				table.insert(keys, k)
+			end
+			table.sort(keys, function(a, b)
+				return tostring(a) < tostring(b)
+			end)
+			feed("{")
+			for _, k in keys do
+				feed(tostring(k) .. "=")
+				walkValue(v[k])
+			end
+			feed("}")
+		else
+			feed(tostring(v) .. ";")
+		end
+	end
+	for _, sec in sections do
+		walkValue(sec)
+	end
+	return string.format("%08x%08x", h1, h2)
 end
 
 local function suite(check, opts)
