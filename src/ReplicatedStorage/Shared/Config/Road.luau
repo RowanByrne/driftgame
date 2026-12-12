@@ -76,9 +76,10 @@ return {
 	-- How tight a bend is no longer narrows it on its own
 	WidthSteep = 0.8, -- the mountain's steepness across the road (`Ground.steepness`, 0 to 1),
 	-- averaged over a section, from which it is a cliffside
-	WidthHairpin = 120, -- studs of radius, at most: a bend this tight or tighter is a hairpin, its
+	WidthHairpin = 90, -- studs of radius, at most: a bend this tight or tighter is a hairpin, its
 	-- lanes normal and its tarmac fanning out on the inside (the user: "any hairpins that are tighter
-	-- than a certain radius")
+	-- than a certain radius"; 120 fanned broad U-turns, "not tight enough to deserve this"; the
+	-- road's true hairpins are radius 70 to 90)
 	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)...
 	WidthSweeperMax = 400, -- ...and at most: the sweepers you drift. Gentler ones (600 to 2000) are
 	-- most of the road, and widening them too left it wide two thirds of the way (measured)
