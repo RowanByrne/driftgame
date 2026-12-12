@@ -307,11 +307,11 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				-- A RAIL CUT SHORT BY A HAIRPIN'S FAN (DR-17): the bowl begins before the rail has
 				-- run `MinRun` from where the bend wanted it, so it starts earlier instead, back over
 				-- ground that falls as far as that takes, rather than stand no rail at all
-				if not on and fanned and us[to] - us[from] < B.MinRun then
+				if not on and fanned and us[to] - us[from] < B.MinRun - 1e-6 then
 					local last = pieces[#pieces]
 					local floor = if last then last[2] else -math.huge
 					local f: number = from
-					while f > 1 and us[to] - us[f] < B.MinRun and allowed and drop[f - 1] >= B.FallDrop and not fannedAt(f - 1) and us[f - 1] > floor + 1e-6 do
+					while f > 1 and us[to] - us[f] < B.MinRun - 1e-6 and allowed and drop[f - 1] >= B.FallDrop and not fannedAt(f - 1) and us[f - 1] > floor + 1e-6 do
 						f -= 1
 					end
 					from = f
@@ -319,7 +319,9 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				local a, b = us[from], us[to]
 				local carriesIn = from == 1 and railedIn
 				local carriesOut = to == n and reach > len + 1e-6
-				if b > a + 1e-6 and (b - a >= B.MinRun or carriesIn or carriesOut) then
+				-- (`MinRun` to within a hair: the readings' places are sums of `Sample`, and one
+				-- exactly `MinRun` long read 39.99999 and was dropped)
+				if b > a + 1e-6 and (b - a >= B.MinRun - 1e-6 or carriesIn or carriesOut) then
 					table.insert(pieces, { a, b })
 				end
 				from = nil
