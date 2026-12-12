@@ -139,6 +139,28 @@ function RoadDressing.dress(self: Dresser, sec: Spline.Section)
 	end
 end
 
+-- The most the ground falls on `side` over the `LookAhead` studs past `sec`'s end, the
+-- section read on with its curve, grade, bank, width and runoff held as they end (DR-8).
+function RoadDressing._dropAhead(self: Dresser, sec: Spline.Section, side: number): number
+	local B = Config.Dressing.Barrier
+	local sp = self.gen.spline
+	local on = table.clone(sec)
+	on.len = sec.len + B.LookAhead
+	-- (the curve held at its last curvature: the walk ends at its last knot)
+	on.k = table.clone(sec.k)
+	table.insert(on.k, on.len)
+	table.insert(on.k, sec.k[#sec.k])
+	local startRun = { [-1] = sp:runoffRaw(sp.length, -1), [1] = sp:runoffRaw(sp.length, 1) }
+	local drops = self.gen:sideDrops(on, startRun, B)
+	local most = -math.huge
+	for m, u in drops.u do
+		if u > sec.len then
+			most = math.max(most, drops.drop[side][m])
+		end
+	end
+	return most
+end
+
 -- Pieces {a, b} in order, with [a, b] joined in (and any it overlaps).
 function RoadDressing._joinPiece(list: { { number } }, a: number, b: number): { { number } }
 	local out = {}
@@ -175,8 +197,8 @@ end
 --     `RunOut` (T-334): the user, 2026-11-19, the rail should end where the bend straightens,
 --     not carry on into the next turn. A bend tighter than that anywhere is a tight one all
 --     the way round, across a section's end too; one running on past the section's end over
---     ground already falling (`FallDrop`) there is railed too (DR-8), since its drop may only
---     reach `HairpinDrop` in the next section, too late to rail back;
+--     ground already falling (`FallDrop`) there is railed too where, read on `LookAhead` past
+--     the end, its drop reaches `HairpinDrop` (DR-8): the next section could not rail back;
 --   * anywhere else, a cliff (`CliffDrop`) is railed, with the same lead-in and run-out.
 -- What runs past the section's end carries on into the next one (`out*`, and a railed bend
 -- still turning there, `bend*`), and joins on: `Spline.append` makes it one run. Pieces
@@ -219,8 +241,9 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				tight = tight or (carried and tightIn)
 				-- A TIGHT BEND RUNNING ON PAST THE SECTION'S END over ground already falling there
 				-- (DR-8): its drop may only reach `HairpinDrop` in the next section, which cannot
-				-- rail back into this one, so it is railed now and carried on (`bendOut`)
-				local tail = tight and j == n and drop[n] >= B.FallDrop
+				-- rail back into this one. Read on `LookAhead` studs, the bend held as it ends: if
+				-- the drop reaches `HairpinDrop` there, it is railed now and carried on (`bendOut`)
+				local tail = tight and j == n and most < B.HairpinDrop and drop[n] >= B.FallDrop and self:_dropAhead(sec, side) >= B.HairpinDrop
 				if carried or (side == dir and most >= B.CornerDrop) or (tight and most >= B.HairpinDrop) or tail then
 					table.insert(windows, { us[i] - B.LeadIn, us[j] + (if tight then B.HairpinRunOut else B.RunOut) })
 					if j == n then
