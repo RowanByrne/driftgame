@@ -308,6 +308,25 @@ chaotic and one seed's stopped-time is noise** — the same change reads 1.4 s a
 seeds — so the numbers above are chosen on the distribution and on the mechanism, never on one run.
 Getting the rest of the way is a respawn backstop and a better test driver, not more model.
 
+### Hitting a wall (`DR-10`)
+
+Ours, like the rest of the wall pass, and **nothing on open road reads it**: it acts only on a step
+that meets a wall. The user, 2026-12-11, of the crash barriers: *"you should crash into it with
+proper physics"*. Until then a hit took the speed into the wall and `WallScrub` of the rest, and
+nothing came back out, so a square hit parked the car against the wall with its nose still pushing
+in (measured: 141 studs/s square on, 0 a quarter second later).
+
+| Number | Start | Source | What it does |
+|---|---|---|---|
+| `WallBounce` | 0.3 | ours | Of the speed into a wall past `WallBounceFrom`, the share that comes back out of it |
+| `WallBounceFrom` | 25 studs/s | ours | Gentler meetings slide along the wall as before. The bumper grind's own line between a meeting and a crash (`ScoreEvents.BumperGrind.MaxInto`) |
+
+**The scrub takes the body's vertical speed too.** In the air that is `vel.Y`, which the scrub
+always had; on the ground it is the springs' `heave`, which it missed. A car crossing a banked bend
+climbs the bank at up to 16 studs/s, and a hit used to stop the crossing but not the body: a 140
+studs/s hit at 60° on a 6° bank threw it 3 studs up off its ride height in a third of a second, its
+box clear over the barrier it had hit.
+
 ### The car
 
 | Number | Start | Source | What it does |

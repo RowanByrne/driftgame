@@ -239,6 +239,66 @@ The road stays purely visual: the car still reads everything from the curve (`Sp
   the clearance covers the tarmac, both runoffs and the edges. This makes the road a little less
   twisty; the build measures by how much and says so.
 
+### Crashing into a K-rail (DR-10)
+
+The user, 2026-12-11: *"its super easy to get stuck on a rail barrier by hitting it. you glitch
+into it very easily. can you fix it pls. you should crash into it with proper physics."*
+
+**Why it happened (measured, `Tests/RailCrashTests`).** Two ways into the rail, and one way it
+then held the car:
+
+- **A hit on a banked bend threw the body up.** Crossing the bank toward a rail on its high side,
+  the car climbs at up to 16 studs/s; the hit stopped the crossing but not the body, which flew on
+  up on its springs (140 studs/s at 60° on a 6° bank: 3 studs up in a third of a second). The
+  rail stood for the car only while its *box* (the middle of the body) was below the rail's top,
+  so a fifth of a second after the hit the rail stopped existing for it, wheels still below its
+  top, and the nose drove on in.
+- **A run's end slipped between the outline points.** The car meets walls with six points (its
+  corners and side middles); a rail is 2 studs thick, so driven at along the road its end passed
+  between the two front corners.
+- **Then the trap:** each outline point was held by whichever face of the 2-stud rail it started
+  on. A point once past the rail's middle was held by the *back* face while the rest of the car
+  was held by the front one, so the car sat astride the rail and could not leave it.
+
+**What a K-rail is to the car now** (`Drift/SplineWorld`, `Drift/Model`):
+
+- **The car's middle decides which side of a rail it is on,** and every point of it is held by
+  that face. A point past it, however far, is pushed back out to the car's side.
+- **A rail stands beside the car until the car's wheels clear its top**, not its box.
+- **The corners of each run's ends are met by the car's whole box**, as a grove's trunks are,
+  so an end cannot slip between the outline points. Where one run carries straight on from
+  another there is no end.
+- **A hard hit bounces and costs speed:** past 25 studs/s into a wall (`WallBounceFrom`, the
+  bumper grind's own line between a meeting and a crash), 0.3 of the rest comes back out of it
+  (`WallBounce`). The wall's scrub now takes the body's vertical speed too, as it always took the
+  car's in the air. A graze, or a tail laid on a rail to grind it, slides along as before.
+
+**Measured (DR-Lane1, seed 2024's first four runs of rail, `RailCrashTests` `measure`: 1 104
+drives, hits at 8 to 85 degrees and 40 to 180 studs/s with the nose straight or 40 degrees out
+and the finger still or turning, and drives into both ends of each run):**
+
+| | Before | After |
+|---|---|---|
+| Drives that left the car in a rail | 197 | **0** |
+| Deepest the car's box got past a rail's face | 8.7 studs | never (0.04 short) |
+| Deepest a run's end got inside the car | 3.2 studs | never |
+| Square on at 141 studs/s, a tenth of a second later | 1.5 studs/s still into the rail | 26 studs/s away from it |
+| Square on at 141 studs/s, a quarter second later | 0 studs/s | 15 studs/s |
+| 8 degrees at 143 studs/s, a quarter second later | 123 studs/s | 123 studs/s |
+
+(Before is the same drives measured by the test's first version, which also counted a car over a
+rail's top as in it.) Three seconds after every drive, driven off, none was in a rail, through one
+or crawling beside one. Live in the lane, the car driven into real rails at 30 to 80 degrees stopped 0.04 to 0.12
+studs short of the face.
+
+**The grind is unchanged.** GrindEventsTests' tail-into-the-rail drives used to start with the
+tail 1.4 studs inside the rail, where the old collision held the car astride it, rattling (873
+contact steps, up to 4.4 studs past the face); that is what made its check "the grace reads a held
+contact as continuous" reach 95%. They now start with the tail half a stud clear
+(`railStartD`), and the code from before DR-10 and after it drive them the same: 221 contact
+steps, 84.1% of short gaps bridged by `WallContactGrace`, the same twelve end speeds. The check
+asks for 80% now; `WallContactGrace` and the grind's tuning are untouched.
+
 ### Drawing it
 
 - **Still within eight meshes.** A client may hold only eight `EditableMesh`es and the road uses

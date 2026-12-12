@@ -338,6 +338,12 @@ local Drift = {
 
 	-- ---------------------------------------------------------------- walls
 	WallScrub = 0.5, -- share of speed kept after hitting something
+	-- A HARD HIT BOUNCES (DR-10, the user: "you should crash into it with proper physics"): of
+	-- the speed the car had INTO a wall past `WallBounceFrom`, `WallBounce` comes back out of
+	-- it. A gentler meeting slides along it as before, which is the bumper grind's own line
+	-- between a meeting and a crash (`Config.ScoreEvents.BumperGrind.MaxInto`)
+	WallBounce = 0.3, -- share
+	WallBounceFrom = 25, -- studs/s into the wall
 	WallPush = 0.2, -- studs the car is held off the surface it hit
 	WallContactGrace = 0.1, -- s. LOOK ONLY (T-297): how long the model's `wallTouch` holds after
 	-- the last step that met a wall, so a car leaning on a rail reads as touching it although
