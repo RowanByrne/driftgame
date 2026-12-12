@@ -324,19 +324,23 @@ local Camera = {
 	-- ms time constant, on top of the model's own smoothing of the normal,
 	-- so a crest rolls the view over rather than flicking it
 	-- THE ROAD LIFT (DR-14): "auto adjust camera height to maintain a certain elevation above
-	-- the road. When you crest or are going uphill, I don't like that you lose visibility of
-	-- what's coming because the camera is so low." The spline road's height is read over the
-	-- road ahead, and where it rises above the car the rendered camera is raised straight up,
-	-- still looking at the same point. Like the hill pitch it is applied
+	-- the road", for the moment the user picked: going over a hilltop, the road past the top
+	-- drops out of sight. The spline road's profile is read from the camera to the road ahead,
+	-- and where a top stands in the way the rendered camera is raised straight up until it
+	-- sees over it, still looking at the same point. Like the hill pitch it is applied
 	-- downstream of the stepped targets. `RoadLiftShare` AT 0 IS EXACTLY THE CAMERA BEFORE
-	-- IT, and so is any road that is flat or falls away ahead, and no road at all.
-	RoadLiftAhead = 120, -- studs of road ahead read for its rise. OURS (DR-14)
+	-- IT, and so is any road with no top ahead -- climbs, flat and straight descents -- and no
+	-- road at all.
+	RoadLiftAhead = 120, -- studs past the car the road should stay in sight to. OURS (DR-14)
 	RoadLiftSample = 8, -- studs between the heights read along it. OURS (DR-14)
-	RoadLiftFree = 2, -- studs of rise ignored, so the road's small undulations do nothing. OURS
-	RoadLiftShare = 0.6, -- studs of camera height per stud the road ahead rises past the free
-	-- two. OURS (DR-14)
+	RoadLiftClear = 1, -- studs above the road the eye should see, so a car on it would show.
+	-- OURS (DR-14)
+	RoadLiftFree = 1, -- studs of shortfall ignored, so the road's small undulations do
+	-- nothing. OURS (DR-14)
+	RoadLiftShare = 1, -- share of the shortfall the camera rises by. OURS (DR-14)
 	RoadLiftMax = 14, -- studs. OURS (DR-14). The most the camera is raised by
-	RoadLiftRiseRate = 2, -- per second. OURS (DR-14). How fast it climbs: a 500 ms time constant
+	RoadLiftRiseRate = 3, -- per second. OURS (DR-14). How fast it climbs: a 333 ms time
+	-- constant, so it is up before the car reaches the top
 	RoadLiftFallRate = 1, -- per second. OURS (DR-14). How fast it comes back down: slower
 	-- than the climb, so a rolling road settles the camera high rather than bobbing it
 	-- THE FRAMING (T-291): "I want the car to sit lower on the screen, closer to the bottom".
