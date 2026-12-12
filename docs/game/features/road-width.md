@@ -58,10 +58,15 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
      100-degree turn in one section, which missed hairpins split over two sections; then 120 alone,
      which fanned broad U-turns "not tight enough to deserve this"), and the room is the FAN: extra
      tarmac on the inside only (`Section.fn`, signed; `SplineGen._fan`), `FanDepth` 26 studs round the
-     held arc, easing in from where the bend tightens past half its hold and out where it eases back,
-     at about `FanRate` 0.35 studs a stud; never nearer than `FanInsideMin` 18 to the bend's centre. A
-     fan starts from the fan the road has reached, so a hairpin split over two sections carries it on
-     across the join, and what is left eases out in the next section.
+     held arc, easing in and out at no more than `FanRate` 0.35 studs a stud, within the stretch at
+     least `FanHold` 0.8 as tight as the hold (eased on to where the bend loosens, the grass inside it
+     widened under the fan's moving edge and the drawn ground lagged up to a stud behind); no deeper
+     than it has room to ease in and out of there, and never nearer than `FanInsideMin` 18 to the
+     bend's centre. A fan starts from the fan the road has reached, so a hairpin split over two
+     sections carries it on across the join, and what is left eases out in the next section; no
+     change anywhere is faster than `FanRate` (one fan easing out as another eased in once stepped
+     26 studs in half a stud, measured). Measured on three 15 000-stud roads: 5 to 10 fans each, 6 to
+     26 studs deep.
    - **Never steeper at its edge than the car can stand on**: the inside of a turn on a grade climbs as
      much over a shorter way round, so a fan's edge near the centre leaned up to 43 degrees; each fan
      is made only as deep as keeps its edge within `MaxSurfaceTilt` less 3 degrees (measured: most 26,
