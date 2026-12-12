@@ -721,10 +721,10 @@ end
 --           rock to the tarmac's edge, T-182), or a twisty stretch: a tight bend (`WidthTwisty`
 --           radius or less) within `WidthTwistyGap` of the last one's end, so the first bend
 --           of a run of them is normal and the road closes in from the second on
---   WIDE    a round hairpin (`WidthHairpin` radius or less, turning `WidthHairpinTurn`
---           degrees or more), or a sweeper you drift (`WidthSweeper` to `WidthSweeperMax`
---           radius; the gentler sweepers are most of the road, so they stay normal)
---   NORMAL  anything else
+--   WIDE    a sweeper you drift (`WidthSweeper` to `WidthSweeperMax` radius; the gentler
+--           sweepers are most of the road, so they stay normal)
+--   NORMAL  a round hairpin (`WidthHairpin` radius or less, turning `WidthHairpinTurn`
+--           degrees or more), never narrow even in a twisty run; and anything else
 -- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
 -- stretch never flickers; a new narrow or wide aim takes over at once. A tight hairpin's own
 -- shape is laid for the normal width, so it aims there (`TightHairpin.build`).
@@ -759,7 +759,9 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 	elseif sec.th then
 		want = R.Width
 	elseif radius <= R.WidthHairpin and turn >= R.WidthHairpinTurn then
-		want = R.WidthWide
+		-- (normal, and never narrow: widened, its inside crowds the ground the road's own fill
+		-- shapes there, and the barriers' reading of the drop beside it misses, measured)
+		want = R.Width
 	elseif sec.gl or carved or (tightBend and s0 - memo.tightEnd <= R.WidthTwistyGap) then
 		want = R.WidthNarrow
 	elseif radius >= R.WidthSweeper and radius <= R.WidthSweeperMax then

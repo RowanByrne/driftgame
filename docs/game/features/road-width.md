@@ -25,10 +25,14 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
    - **narrow** on a tight cliff edge (gravel and a rail above the drop), a carved apex (rock to the
      tarmac's edge), or a twisty stretch: a bend of radius 200 or less within 250 studs of the last
      such bend's end, so a run of tight bends closes in from its second bend on
-   - **wide** on a round hairpin (radius 100 or less, turning 120 degrees or more) and a sweeper you
-     drift (radius 340 to 400). The gentler sweepers (600 to 2000) are about 40% of the road: widening
-     them too left it wide for 53 to 73% of its length (measured), so they stay normal
-   - **normal** anywhere else, and on a tight hairpin (its shape is laid for 50)
+   - **wide** on a sweeper you drift (radius 340 to 400). The gentler sweepers (600 to 2000) are about
+     40% of the road: widening them too left it wide for 53 to 73% of its length (measured), so they
+     stay normal
+   - **normal** on a round hairpin (radius 100 or less, turning 120 degrees or more), never narrow even
+     in a twisty run; on a tight hairpin (its shape is laid for 50); and anywhere else. The plan had
+     round hairpins wide, but widened (to 62, and to 56) the inside of a few crowded the ground the
+     road's own fill shapes there, and the barriers missed a drop or stood on level ground
+     (SplineGenTests, measured 2026-12-12); at 50 every barrier check passes
    - a narrow or wide stretch holds 200 studs past the section that set it, so it never flickers. The
      ease starts where the section does, so a hairpin widens through its entry.
 3. **Barriers, trees, map and scoring follow the width:** checked and finished (most already follow from
