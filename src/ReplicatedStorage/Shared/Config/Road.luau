@@ -75,7 +75,8 @@ return {
 	WidthSteep = 0.8, -- the mountain's steepness across the road (`Ground.steepness`, 0 to 1),
 	-- averaged over a section, from which it is a cliffside
 	WidthHairpin = 120, -- studs of radius, at most, for a tight hairpin...
-	WidthHairpinTurn = 120, -- ...turning this many degrees or more
+	WidthHairpinTurn = 100, -- ...turning this many degrees or more in one section (a switchback's
+	-- hairpins turn about 115 each; the 90-degree corners of radius 100 stay out)
 	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)...
 	WidthSweeperMax = 400, -- ...and at most: the sweepers you drift. Gentler ones (600 to 2000) are
 	-- most of the road, and widening them too left it wide two thirds of the way (measured)
