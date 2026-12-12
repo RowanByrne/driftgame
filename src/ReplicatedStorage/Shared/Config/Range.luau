@@ -348,4 +348,61 @@ return {
 	StraightGuard = 375, -- studs
 	StraightBreak = 600, -- studs
 	StraightAllowed = 1,
+	-- A CLIMB THAT FLOWS (DR-16, features/climb-flow.md, `Road/SplineClimbFlow`; the user: "bring
+	-- the flowing, squiggly character of the rutted downhill roads into uphill generation"). A
+	-- climb's leg keeps to a line planned once, when the leg is: its surveyed line swung up and
+	-- down the face in phrases, LINKED bends (`ClimbFlowLinkedWaves` waves of `ClimbFlowLinkedWave`
+	-- studs along the leg, swinging `ClimbFlowLinkedLean` off it, rise over run) by turns with
+	-- SMALLER ones (`ClimbFlowSmall...`), the first linked with chance `ClimbFlowLinkedFirst`. A
+	-- phrase is linked only where the face's rise over its swing is within `ClimbFlowAllow`
+	-- (`ClimbFlowRoom` of it), smaller where that fits instead, and calm where neither does. Of
+	-- `ClimbFlowPhases` starts the one the ground fits best is kept, read every `ClimbFlowStep`
+	-- along the leg and every `ClimbFlowCell` up to `ClimbFlowReach` up and down the face, the
+	-- road following it at up to `ClimbFlowGrade`; past `ClimbFlowTol` off the ground costs, past
+	-- `ClimbFlowEarth` the swing is cut back there (`ClimbFlowTrims` times). Phrases blend over
+	-- `ClimbFlowBlend`; the swing grows in and dies away over `ClimbFlowEase` at either end of the
+	-- leg's stretch, eases out `ClimbFlowCrestEase` under the crest's margin, and a
+	-- leg with less than `ClimbFlowMinSpan` to swing over keeps its surveyed line.
+	-- Along the leg `_track` takes bends at `ClimbFlowCurveCost` (`TrackCurveCost`), and judges its
+	-- best `ClimbFlowCheck` on the earthwork they leave: a stud of cut past `ClimbFlowCutTol`
+	-- costs `ClimbFlowCutCost`, of fill past `ClimbFlowFillTol` `ClimbFlowFillCost`, and ending
+	-- off the ground past `ClimbFlowEndTol` `ClimbFlowEndCost`; a cut past `ClimbFlowCutMax`, a fill
+	-- past `ClimbFlowFillMax`, or deeper than 20 studs for more than `ClimbFlowRun`, only if
+	-- nothing else is clear. false: climbs exactly as before
+	ClimbFlow = true,
+	ClimbFlowLinkedWave = { 680, 860 }, -- studs
+	ClimbFlowLinkedLean = 1.0,
+	ClimbFlowLinkedWaves = 2.5,
+	ClimbFlowSmallWave = { 460, 600 }, -- studs
+	ClimbFlowSmallLean = 0.75,
+	ClimbFlowSmallWaves = 1.5,
+	ClimbFlowLinkedFirst = 1,
+	ClimbFlowAllow = 40, -- studs
+	ClimbFlowRoom = 0.6,
+	ClimbFlowMinSpan = 500, -- studs
+	ClimbFlowStep = 20, -- studs
+	ClimbFlowCell = 20, -- studs
+	ClimbFlowReach = 160, -- studs
+	ClimbFlowBlend = 160, -- studs
+	ClimbFlowEase = 250, -- studs
+	ClimbFlowCrestEase = 300, -- studs
+	ClimbFlowRoomEvery = 4, -- samples
+	ClimbFlowRoomStep = 60, -- studs
+	ClimbFlowRoomReach = 720, -- studs
+	ClimbFlowPhases = 8,
+	ClimbFlowGrade = 7, -- degrees
+	ClimbFlowTol = 6, -- studs
+	ClimbFlowEarth = 12, -- studs
+	ClimbFlowTrims = 3,
+	ClimbFlowCurveCost = 1,
+	ClimbFlowCheck = 12,
+	ClimbFlowCutTol = 22, -- studs
+	ClimbFlowCutCost = 7,
+	ClimbFlowFillTol = 10, -- studs
+	ClimbFlowFillCost = 6,
+	ClimbFlowEndTol = 10, -- studs
+	ClimbFlowEndCost = 5,
+	ClimbFlowCutMax = 28, -- studs
+	ClimbFlowFillMax = 23, -- studs
+	ClimbFlowRun = 150, -- studs
 }

@@ -53,6 +53,7 @@ local Gorge = require(script.Parent.SplineContourGorge)
 local Traverse = require(script.Parent.SplineContourTraverse)
 local TightHairpin = require(script.Parent.TightHairpin)
 local Straights = require(script.Parent.SplineStraights)
+local ClimbFlow = require(script.Parent.SplineClimbFlow)
 
 local SplineGen = {}
 SplineGen.__index = SplineGen
@@ -94,6 +95,9 @@ export type Stats = {
 	straights: number, -- long straights counted
 	guarded: number, -- sections chosen while the road was held to its allowed straights
 	guardFallbacks: number, -- ...of which one that does not fit (`Straights.fits`), as nothing that did was clear
+	-- A CLIMB THAT FLOWS (`Range.ClimbFlow`, DR-16)
+	flowLegs: number, -- climb legs given a flowing line
+	flowOver: number, -- sections laid past the earthwork guard's limits, as nothing else was clear
 }
 
 -- One step of the plan: a STRETCH of random sections kept within `limit` of `aim` for
@@ -183,14 +187,16 @@ export type Gen = typeof(setmetatable(
 		crng: Random, -- the carved apexes' own stream, so they move no other choice (T-182)
 		hrng: Random, -- the tight hairpins' own stream (T-333), so they move no other choice
 		wrng: Random, -- the descent legs' weave (T-337), its own stream
+		frng: Random, -- a climb leg's flowing line (DR-16, `Range.ClimbFlow`), its own stream
 		-- the road's width (DR-8, `_width`): the aim and the s it holds to
 		widthMemo: { aim: number, holdTo: number },
 		-- how steep the mountain is across each section `_terrain` has read, on average (0 to 1,
 		-- `Ground.steepness`), for its width; weak, so a section dropped is gone from it
 		steepness: { [Spline.Section]: number },
 		-- the weave of the leg the road is on (T-337): how far either way, over what wave, from
-		-- what phase, and where along the leg it is gone by
-		weave: { amp: number, wave: number, phase: number, upTo: number }?,
+		-- what phase, and where along the leg it is gone by (a climb's that flows, DR-16: its line
+		-- planned along the leg, `SplineClimbFlow`)
+		weave: { amp: number, wave: number, phase: number, upTo: number, profile: { number }?, step: number?, trim: number? }?,
 		tightNext: number, -- s: no tight hairpin is laid before here (T-333)
 		tightLast: number, -- s: where the last tight hairpin's shape ended (T-337: `Gap` from it)
 		uphill: number, -- the side the mountain is on: -1 left, 1 right
@@ -291,6 +297,7 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 		crng = Random.new((seed * 19 + 3089) % 2 ^ 31), -- not the groves' seed: a stream of its own
 		hrng = Random.new((seed * 23 + 4099) % 2 ^ 31),
 		wrng = Random.new((seed * 29 + 5101) % 2 ^ 31),
+		frng = Random.new((seed * 31 + 6113) % 2 ^ 31),
 		widthMemo = { aim = Config.Road.Width, holdTo = 0 },
 		steepness = setmetatable({}, { __mode = "k" }) :: any,
 		tightNext = 0,
@@ -339,6 +346,8 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 			straights = 0,
 			guarded = 0,
 			guardFallbacks = 0,
+			flowLegs = 0,
+			flowOver = 0,
 		},
 	}, SplineGen)
 	if ground.range.basins then
@@ -2081,7 +2090,14 @@ function SplineGen._planRange(self: Gen)
 				self.weave = { amp = amp, wave = wave, phase = w:NextNumber() * 2 * math.pi, upTo = leg.length - arrive - R.TraverseWeaveOut }
 				-- (a climb's weaves only as far as `ClimbWeaveOff` allows, T-332: swung up and down
 				-- the face it climbs, the road climbs faster than it can on every swing up)
-				if climbing and R.ClimbWeaveOff <= 0 then
+				-- (with `ClimbFlow` on, DR-16, a climb's leg keeps to a line planned along it from
+				-- the hillside: linked bends and smaller ones, `Road/SplineClimbFlow`)
+				if climbing and R.ClimbFlow then
+					self.weave = ClimbFlow.weave(f, leg, self.weave.upTo, self.frng, blocked)
+					if self.weave then
+						self.stats.flowLegs += 1
+					end
+				elseif climbing and R.ClimbWeaveOff <= 0 then
 					self.weave = nil
 				end
 			end
@@ -2293,6 +2309,9 @@ function SplineGen._weaveAt(self: Gen, along: number): number
 	if not w then
 		return 0
 	end
+	if w.profile then
+		return ClimbFlow.at(w :: any, along)
+	end
 	local R = Config.Range
 	local function ease(x: number): number
 		local t = math.clamp(x / R.TraverseWeaveIn, 0, 1)
@@ -2306,8 +2325,8 @@ end
 -- held for each of `TrackHolds`, is judged where it ends: how far off the leg, how far its
 -- heading is from a point `TraverseLook` on along the leg, and how sharply it still turns.
 -- The best that is clear of old road with room for its escape is laid; nil when none is.
-type TrackOption = { score: number, knots: { number }, kt: number, radius: number?, g: { number }?, fits: boolean }
-function SplineGen._track(self: Gen): Spline.Section?
+type TrackOption = { score: number, knots: { number }, kt: number, radius: number?, g: { number }?, fits: boolean, over: boolean?, extra: number? }
+function SplineGen._track(self: Gen, kept: boolean?): Spline.Section?
 	local C, R = Config.Spline, Config.Range
 	local leg = self.leg :: Traverse.Leg
 	local r = self.ground.range
@@ -2317,7 +2336,11 @@ function SplineGen._track(self: Gen): Spline.Section?
 	-- fall over the swing: on steep ground it swings no further than `TraverseWeaveOff` would
 	-- take it, T-337)
 	local swing = 1
-	if self.weave then
+	-- (a climb's leg that flows, DR-16: its line was planned against the hillside already, and
+	-- every option is judged on the earthwork it leaves, `ClimbFlow.earth`)
+	local flow = leg.climb and self.weave ~= nil and self.weave.profile ~= nil
+	local run = if flow then ClimbFlow.run(self.ground, self.spline) else 0
+	if self.weave and not flow then
 		local fall = math.tan(math.rad(Ground.where(self.ground, x0, z0).slope))
 		local allow = if leg.climb then R.ClimbWeaveOff else R.TraverseWeaveOff
 		swing = math.min(1, allow / math.max(self.weave.amp * fall, 1e-6))
@@ -2359,7 +2382,7 @@ function SplineGen._track(self: Gen): Spline.Section?
 		at += swing * self:_weaveAt(along + look)
 		local wx, wz = Range.world(r, at, av)
 		local err = math.deg(math.abs(wrap(ye - math.atan2(ex - wx, ez - wz))))
-		local score = miss + R.TrackHeadingCost * err + R.TrackCurveCost * math.abs(kt) * 1000
+		local score = miss + R.TrackHeadingCost * err + (if flow then R.ClimbFlowCurveCost else R.TrackCurveCost) * math.abs(kt) * 1000
 		-- (and never far past the weave's own swing from the surveyed line: lagging a bend, the
 		-- road overshot the next one, measured 90 studs off the leg the wrong way, in a cut)
 		if self.weave then
@@ -2390,17 +2413,57 @@ function SplineGen._track(self: Gen): Spline.Section?
 		end)
 		-- (and the best few, how far off the hillside each leaves the road, past `TrackOffTol`:
 		-- the grade is worked out only for these, as it costs as much again as the rest)
-		for i = 1, math.min(R.TrackOffCheck, #list) do
-			local o = list[i]
-			local g, off = self:_followGrade(o.knots, g0, y0)
+		local function judge(o: TrackOption)
+			local g, off, fill, cut, endOff = self:_followGrade(o.knots, g0, y0)
 			o.g = g
 			o.score += (if leg.climb then R.ClimbTrackOffCost else R.TrackOffCost) * math.max(0, off - R.TrackOffTol)
+			if flow then
+				local extra, over = ClimbFlow.earth(fill, cut, endOff, o.knots[#o.knots - 1], run)
+				o.score += extra
+				o.over = over
+				o.extra = extra
+			end
+		end
+		for i = 1, math.min(if flow then R.ClimbFlowCheck else R.TrackOffCheck, #list) do
+			judge(list[i])
 		end
 		table.sort(list, function(a, b)
 			return a.score < b.score
 		end)
+		if not flow then
+			for _, o in list do
+				if self:_exitClear(o.knots, o.kt) then
+					return o
+				end
+			end
+			return nil
+		end
+		-- (along a flowing climb leg, DR-16: one judged within the guard's limits first, then the
+		-- rest judged as they are reached, `ClimbFlowCheck` more at most; one past the limits only
+		-- if nothing else is clear, judged as without the guard: in a trench the least earthwork
+		-- is straight up the fall line, and the road would follow it out of its leg)
+		local judged, extra = {}, 0
 		for _, o in list do
+			if o.g == nil and extra < R.ClimbFlowCheck then
+				judge(o)
+				extra += 1
+			end
+			if o.over then
+				table.insert(judged, o)
+			elseif o.g ~= nil and self:_exitClear(o.knots, o.kt) then
+				return o
+			end
+		end
+		table.sort(judged, function(a, b)
+			return a.score - (a.extra or 0) < b.score - (b.extra or 0)
+		end)
+		for _, o in judged do
 			if self:_exitClear(o.knots, o.kt) then
+				return o
+			end
+		end
+		for _, o in list do
+			if o.g == nil and self:_exitClear(o.knots, o.kt) then
 				return o
 			end
 		end
@@ -2422,6 +2485,20 @@ function SplineGen._track(self: Gen): Spline.Section?
 	end
 	if not o then
 		return nil
+	end
+	-- (a flowing climb leg where nothing within the guard's limits is clear: the swing is dropped
+	-- for half a wave on and the options judged again, so the road keeps to the surveyed line
+	-- there; past the limits still, the one laid is the best as if there were no guard)
+	local weave = self.weave
+	if flow and o.over and weave then
+		local t0, v0 = Range.frame(r, x0, z0)
+		local _, _, _, along = Traverse.ahead(leg, t0, v0, 0)
+		if not kept and along > (weave.trim :: number) then
+			weave.trim = along + 0.5 * weave.wave
+			return self:_track(true)
+		end
+		weave.trim = math.max(weave.trim :: number, along + 0.5 * weave.wave)
+		self.stats.flowOver += 1
 	end
 	local kn = o.knots
 	local len = kn[#kn - 1]
