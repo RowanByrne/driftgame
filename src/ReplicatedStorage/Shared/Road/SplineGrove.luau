@@ -97,7 +97,7 @@ local function runItems(spline: Spline.Spline, side: number, i: number): { Item 
 		if hi - lo >= 1 then
 			local e = lo + (hi - lo) * uE
 			-- (set back from the tarmac's edge where it is: the width eases along the road, DR-8)
-			local x, y, z = spline:terrainXYZ(s, side * (spline:halfAt(s) + e))
+			local x, y, z = spline:terrainXYZ(s, side * (spline:halfAt(s, side) + e))
 			table.insert(items, {
 				s = s,
 				side = side,

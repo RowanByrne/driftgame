@@ -193,7 +193,7 @@ end
 -- The fourth answer is the tarmac's half width there (DR-8: it eases along the road).
 function SplineSequence.locate(self: Sequence, position: Vector3, reach: number?): (number?, number, number, number)
 	local half0 = Config.Road.Width * 0.5
-	reach = reach or Config.Road.WidthWide * 0.5 + Config.Spline.Terrain.RunoffMax + 30
+	reach = reach or Config.Road.EdgeReach + Config.Spline.Terrain.RunoffMax + 30
 	local s, d = self.spline:project(position.X, position.Z, reach)
 	if not s or not d then
 		return nil, 0, math.huge, half0
@@ -202,7 +202,7 @@ function SplineSequence.locate(self: Sequence, position: Vector3, reach: number?
 	if not piece then
 		return nil, 0, math.huge, half0
 	end
-	return piece.n, (s - piece.s0) / math.max(piece.length, 1e-6), math.abs(d), self.spline:halfAt(s)
+	return piece.n, (s - piece.s0) / math.max(piece.length, 1e-6), math.abs(d), self.spline:halfAt(s, if d < 0 then -1 else 1) -- (on d's side: a fan widens one, DR-15)
 end
 
 -- The same flags the old piece road's `Road/Generator.progress` handed back.

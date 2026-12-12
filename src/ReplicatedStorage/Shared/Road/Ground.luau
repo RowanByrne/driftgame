@@ -74,8 +74,12 @@ export type Station = {
 	wr: number,
 	rl: number, -- the runoff alone, left
 	rr: number,
-	half: number, -- half the tarmac (DR-8: it eases along the road), and how fast it changes per stud
-	hr: number,
+	-- the tarmac's edge each side, studs from the centre line (DR-8: it eases along the road;
+	-- DR-15: a fan widens one side), and how fast each moves out per stud
+	halfL: number,
+	halfR: number,
+	hrL: number,
+	hrR: number,
 	steep: number, -- how steep the mountain is across the road here, 0 to 1 (T-228)
 	-- the next station's centre and half widths: this station answers for the centre line
 	-- between the two (T-237)
@@ -296,7 +300,7 @@ end
 -- grove's), the tarmac and the longest blend.
 function Ground.reach(): number
 	local G, T = Config.Spline.Ground, Config.Spline.Terrain
-	return Config.Road.WidthWide * 0.5 + math.max(T.RunoffMax, T.GroveRunoff[2]) + G.BlendMax
+	return Config.Road.EdgeReach + math.max(T.RunoffMax, T.GroveRunoff[2]) + G.BlendMax
 end
 
 -- What a station is by itself is kept: only stations well short of the road's end, where
@@ -351,8 +355,12 @@ local function line(st: Station): Station
 end
 
 local function surface(st: Station, d: number, ds: number?, near: boolean?): number
-	-- (the tarmac's edge carried on too: it eases along the road, DR-8)
-	local half = if ds then st.half + math.clamp(ds, -16, 16) * st.hr else st.half
+	-- (the tarmac's edge on d's side, carried on too: it eases along the road, DR-8, DR-15)
+	local side = if d < 0 then -1 else 1
+	local half = if side < 0 then st.halfL else st.halfR
+	if ds then
+		half += math.clamp(ds, -16, 16) * (if side < 0 then st.hrL else st.hrR)
+	end
 	local yc, tb = st.yc, st.tb
 	if ds and near then
 		-- within a station's own stretch (`CheckStep` studs): its grade carried on is within a
@@ -376,7 +384,6 @@ local function surface(st: Station, d: number, ds: number?, near: boolean?): num
 	if a <= half then
 		return yc + d * tb
 	end
-	local side = if d < 0 then -1 else 1
 	local w = if side < 0 then st.rl else st.rr
 	local e = a - half
 	local off
@@ -416,7 +423,7 @@ local function station(spline: Spline.Spline, s: number, x: number, z: number, f
 	if old then
 		return old
 	end
-	local half = spline:halfAt(s)
+	local halfL, halfR = spline:halfAt(s, -1), spline:halfAt(s, 1)
 	local yaw = spline:yawAt(s)
 	local e = 2 -- studs either way, for the rates (the tracks are piecewise linear)
 	local sa, sb = math.max(s - e, 0), math.min(s + e, spline.length)
@@ -436,28 +443,29 @@ local function station(spline: Spline.Spline, s: number, x: number, z: number, f
 		gr = (spline:gradeAt(sb) - spline:gradeAt(sa)) / span,
 		tb = math.tan(spline:bankAt(s)),
 		tbr = (math.tan(spline:bankAt(sb)) - math.tan(spline:bankAt(sa))) / span,
-		wl = half + rl,
-		wr = half + rr,
+		wl = halfL + rl,
+		wr = halfR + rr,
 		rl = rl,
 		rr = rr,
-		half = half,
-		hr = (spline:halfAt(sb) - spline:halfAt(sa)) / span,
+		halfL = halfL,
+		halfR = halfR,
+		hrL = (spline:halfAt(sb, -1) - spline:halfAt(sa, -1)) / span,
+		hrR = (spline:halfAt(sb, 1) - spline:halfAt(sa, 1)) / span,
 		steep = Ground.steepness(field, x, z, math.cos(yaw), -math.sin(yaw)),
 		bmin = 0,
 		tanA = 1,
 		spline = spline,
 		nx = x,
 		nz = z,
-		nwl = half + rl,
-		nwr = half + rr,
+		nwl = halfL + rl,
+		nwr = halfR + rr,
 	}
 	do
 		-- the stretch of centre line this station answers for: to the next one (T-237)
 		local sn = math.min(s + spline.checkStep, spline.length)
 		if sn > s then
 			st.nx, st.nz = spline:planAt(sn)
-			local hn = spline:halfAt(sn)
-			st.nwl, st.nwr = hn + spline:runoffAt(sn, -1), hn + spline:runoffAt(sn, 1)
+			st.nwl, st.nwr = spline:halfAt(sn, -1) + spline:runoffAt(sn, -1), spline:halfAt(sn, 1) + spline:runoffAt(sn, 1)
 		end
 	end
 	do

@@ -71,7 +71,7 @@ function Tests.run()
 	local M = Config.Spline.Mesh
 	local half = Config.Road.Width * 0.5
 	-- the surface reaches past the tarmac now, across the grass (T-140)
-	local reach = Config.Road.WidthWide * 0.5 + Config.Spline.Terrain.RunoffMax + 5 -- (the widest the road gets, DR-8)
+	local reach = Config.Road.EdgeReach + Config.Spline.Terrain.RunoffMax + 5 -- (the widest the road gets, DR-8)
 	local gen = SplineGen.new(SEED)
 	RoadDressing.attach(gen)
 	gen:extendTo(LENGTH)

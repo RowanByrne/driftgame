@@ -46,6 +46,22 @@ return {
 	-- `WidthWide` also sizes the searches that must find the tarmac's edge from anywhere on it.
 	WidthNarrow = 40, -- studs: 5.6 car widths (the 35 first built was 4.9, and too narrow)
 	WidthWide = 62, -- studs: 8.7 car widths. +6 a side, inside the no-crossing gap's 10
+	-- THE HAIRPIN FAN (DR-15): a tight hairpin's tarmac fans out on its INSIDE, past the lanes'
+	-- edge, as on a real mountain road (the user's photos, 2026-12-12: a deep paved bowl
+	-- painted with white stripes, the barrier close on the outside). `FanDepth` studs at its
+	-- deepest, round the apex, easing in and out over the turn (`SplineGen._fan`)
+	FanDepth = 26, -- studs: about the lanes' half again
+	FanInsideMin = 18, -- studs: the fan stops this far short of the bend's centre
+	FanRate = 0.35, -- studs of fan per stud of road, averaged over its ease in and out
+	-- ITS PAINT (`SplineMesh`): the white edge line runs on along the fan's outer edge, a white
+	-- line stays where the lanes end, and white stripes cross the fan between them
+	FanStripeEvery = 9, -- studs of road between the stripes, from the road's start
+	FanStripeWidth = 1.2, -- studs, each stripe along the lanes' edge (round a hairpin it fans out)
+	FanPaintFrom = 3, -- studs: a fan narrower than this is not painted
+	FanPaintGap = 0.6, -- studs between a stripe's ends and the lines
+	-- THE FARTHEST THE TARMAC'S EDGE IS FROM THE CENTRE LINE anywhere: the widest lanes' half
+	-- and the deepest fan. It sizes every search that must find the edge from anywhere on it
+	EdgeReach = 62 * 0.5 + 26,
 	-- How fast the width may change: studs of WIDTH per stud of road, averaged over an ease
 	-- (smoothstep is 1.5x this at its steepest). 0.08 is each edge leaning in or out about 2.3
 	-- degrees, 3.4 at most: 10 studs of change takes 125 studs of road

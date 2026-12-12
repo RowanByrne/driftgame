@@ -120,7 +120,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 	local T = Config.Spline.Terrain
 	-- the tarmac's edge eases in and out along the road (DR-8): `spline:halfAt(s)` wherever an
 	-- s is known; a search reaches for the widest it can be
-	local reach = R.WidthWide * 0.5 + T.RunoffMax + REACH_PAST_EDGE
+	local reach = R.EdgeReach + T.RunoffMax + REACH_PAST_EDGE
 	local rayTop = C.GroundRayUp
 	local rayBottom = C.GroundRayUp - C.GroundRayLength
 	-- the car's box, as `Drift/World` has it: its body, not its track
@@ -181,7 +181,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 			return true
 		end
 		local side = if d >= 0 then 1 else -1
-		return math.abs(d) > spline:halfAt(s) + spline:runoffAt(s, side) - slack
+		return math.abs(d) > spline:halfAt(s, side) + spline:runoffAt(s, side) - slack
 	end
 
 	-- The drawn ground's height at (x, z), and its normal.
@@ -203,12 +203,12 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 	function self.offBy(pos: Vector3, out: number): number?
 		local s, d = locate(pos.X, pos.Z, self.hint)
 		if not s or not d then
-			s, d = spline:project(pos.X, pos.Z, R.WidthWide * 0.5 + out)
+			s, d = spline:project(pos.X, pos.Z, R.EdgeReach + out)
 		end
 		if not s or not d then
 			return nil
 		end
-		local over = math.abs(d) - spline:halfAt(s)
+		local over = math.abs(d) - spline:halfAt(s, if d < 0 then -1 else 1)
 		if over > out then
 			return nil -- (the search reaches for the widest road; this one is narrower here)
 		end
@@ -319,7 +319,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 	local function sideWall(s: number, d: number): (number, Vector3)
 		local side = if d >= 0 then 1 else -1
 		local function edgeAt(sa: number): number
-			return spline:halfAt(sa) + spline:runoffAt(sa, side)
+			return spline:halfAt(sa, side) + spline:runoffAt(sa, side)
 		end
 		local edge = edgeAt(s)
 		local yaw = spline:yawAt(s)
@@ -335,7 +335,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 			return false -- the drawn ground decides (T-258)
 		end
 		local side = if d >= 0 then 1 else -1
-		return standsBeside(s, side * (spline:halfAt(s) + spline:runoffAt(s, side)), T.BareWallHeight, carY)
+		return standsBeside(s, side * (spline:halfAt(s, side) + spline:runoffAt(s, side)), T.BareWallHeight, carY)
 	end
 
 	-- THE DRAWN GROUND AS A WALL (T-258): a point of it steeper than `WallAngle` that stands
@@ -367,7 +367,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 	-- fifth of a second later, with its wheels still well below it, so the rail stopped standing
 	-- for it and the drivetrain pushed its nose on into the rail.
 	local function railBeside(s: number, side: number, carY: number): boolean
-		local footY = spline:terrainY(s, side * spline:halfAt(s)) -- (the tarmac's edge there, DR-8)
+		local footY = spline:terrainY(s, side * spline:halfAt(s, side)) -- (the tarmac's edge there, DR-8)
 		return carY - C.RideHeight < footY + T.KRailHeight and carY + bh > footY - R.Thickness
 	end
 
@@ -394,7 +394,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 	-- however far, is pushed back out of it.
 	-- (`sc` the car's middle along the road: the tarmac's edge is read there, DR-8)
 	local function onRoadSide(sc: number?, dc: number?, side: number): boolean
-		return sc ~= nil and dc ~= nil and dc * side < spline:halfAt(sc) + railT * 0.5
+		return sc ~= nil and dc ~= nil and dc * side < spline:halfAt(sc, side) + railT * 0.5
 	end
 
 	-- Does the rail on `side` stop at `s`, rather than carry on as the next run? An end of a run
@@ -428,7 +428,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 					if railEnds(sEnd, side, if k == 0 then -0.05 else 0.05) then
 						local cx, cz = spline:planAt(sEnd)
 						local yaw = spline:yawAt(sEnd)
-						local h = spline:halfAt(sEnd) -- (the tarmac's edge at the end, DR-8)
+						local h = spline:halfAt(sEnd, side) -- (the tarmac's edge at the end, DR-8)
 						for _, across in { h, h + railT } do
 							table.insert(ends, cx + side * across * math.cos(yaw))
 							table.insert(ends, cz - side * across * math.sin(yaw))
@@ -487,7 +487,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 		-- only across the road and its runoff: the plane is not infinite
 		local lateral = ex * math.cos(yaw) - ez * math.sin(yaw)
 		local side = if lateral >= 0 then 1 else -1
-		if math.abs(lateral) > spline:halfAt(sc) + spline:runoffAt(sc, side) + T.EdgeDepth + 1 then
+		if math.abs(lateral) > spline:halfAt(sc, side) + spline:runoffAt(sc, side) + T.EdgeDepth + 1 then
 			return nil, nil
 		end
 		return ex * fx + ez * fz, Vector3.new(fx, 0, fz)
@@ -549,7 +549,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 				-- a K-rail standing at both ends: the face on the car's side of it (DR-10)
 				if kRailStands(s1, d1, to.Y) and spline:kRailAt(s0, side) then
 					local a0, a1 = math.abs(d0), math.abs(d1)
-					local h0, h1 = spline:halfAt(s0), spline:halfAt(s1) -- (the tarmac's edge at each end, DR-8)
+					local h0, h1 = spline:halfAt(s0, side), spline:halfAt(s1, side) -- (the tarmac's edge at each end, DR-8)
 					if onRoadSide(sc, dc, side) then
 						consider(h0 - a0, h1 - a1, lateralNormal(s1, -side), KIND_KRAIL)
 					else
@@ -713,7 +713,7 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 				local a, b = kRailStands(s, d, pos.Y)
 				if a and b then
 					local ad = math.abs(d)
-					local half = spline:halfAt(s) -- (the tarmac's edge there, DR-8)
+					local half = spline:halfAt(s, side) -- (the tarmac's edge there, DR-8)
 					local depth, dir = 0, nil :: Vector3?
 					if onRoadSide(sc, dc, side) then
 						if ad > half - PENETRATION_MARGIN then
