@@ -179,6 +179,11 @@ local function measure(seed: number, length: number, log: { string })
 				end
 				local most, falling, covered = -math.huge, 0, 0
 				for s = h.entry, h.exit, STEP do
+					-- (beside a hairpin's fan no rail stands by design, DR-15: a paved bowl round
+					-- an island, as the user's photos of real ones)
+					if sp:fanAt(s) * side >= Config.Road.FanPaintFrom then
+						continue
+					end
 					local d = dropAt(sp, f, s, side)
 					most = math.max(most, d)
 					if d >= B.FallDrop + MARGIN then

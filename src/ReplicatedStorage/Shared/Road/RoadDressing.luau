@@ -26,7 +26,7 @@ RoadDressing.__index = RoadDressing
 -- The drop beside a section, as `SplineGen.sideDrops` reads it: `u` the points, `k` the
 -- curvature there, `drop[side]` how far the ground falls (negative: it rises; -huge where
 -- the bend encloses that side).
-export type Drops = { u: { number }, k: { number }, drop: { [number]: { number } } }
+export type Drops = { u: { number }, k: { number }, drop: { [number]: { number } }, fan: { number }? }
 
 -- What the dresser needs of the generator: its road so far, and the drop reading.
 export type Road = {
@@ -205,7 +205,9 @@ end
 -- What runs past the section's end carries on into the next one (`out*`, and a railed bend
 -- still turning there, `bend*`), and joins on: `Spline.append` makes it one run. Pieces
 -- shorter than `MinRun` are dropped unless they carry a rail on across an end. Never on a
--- grove's side (the grass it widened is runoff the car may use).
+-- grove's side (the grass it widened is runoff the car may use), nor beside a hairpin's fan
+-- (DR-15); one the fan cuts short of `MinRun` starts earlier instead, or runs one reading on
+-- beside the fan's start (DR-17).
 -- Returns each side's pieces, {a, b} in order, and leaves the carry for the next section.
 function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: Drops, grove: { [number]: boolean }): { [number]: { { number } } }
 	local B = Config.Dressing.Barrier
@@ -247,7 +249,18 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				-- the drop reaches `HairpinDrop` there, it is railed now and carried on (`bendOut`)
 				local tail = tight and j == n and most < B.HairpinDrop and drop[n] >= B.FallDrop and self:_dropAhead(sec, side) >= B.HairpinDrop
 				if carried or (side == dir and most >= B.CornerDrop) or (tight and most >= B.HairpinDrop) or tail then
-					table.insert(windows, { us[i] - B.LeadIn, us[j] + (if tight then B.HairpinRunOut else B.RunOut) })
+					local runOut = us[j] + (if tight then B.HairpinRunOut else B.RunOut)
+					if tight then
+						-- (a hairpin whose drop opens only at its exit (DR-15: past a fan) may run
+						-- on one reading more to make `MinRun`, rather than stand no rail at all)
+						for m = i, j do
+							if drop[m] >= B.FallDrop then
+								runOut = math.max(runOut, math.min(us[m] + B.MinRun + B.Sample, us[j] + B.HairpinRunOut + B.Sample))
+								break
+							end
+						end
+					end
+					table.insert(windows, { us[i] - B.LeadIn, runOut })
 					if j == n then
 						bendOut, tightOut = dir, tight
 					end
@@ -276,19 +289,44 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 		end
 		-- the pieces: wanted, and on ground that falls away the whole length
 		local allowed = not grove[side]
+		-- NOR BESIDE A HAIRPIN'S FAN (DR-15, the user's photos of real ones): its inside is a
+		-- paved bowl round a small island, the barrier on the outside only
+		local fans = drops.fan
+		local function fannedAt(m: number): boolean
+			return fans ~= nil and fans[m] * side >= Config.Road.FanPaintFrom
+		end
 		local pieces: { { number } } = {}
 		local from: number? = nil
 		for m = 1, n do
-			local on = allowed and drop[m] >= B.FallDrop and wanted(us[m])
+			local fanned = fannedAt(m)
+			local on = allowed and not fanned and drop[m] >= B.FallDrop and wanted(us[m])
 			if on and not from then
 				from = m
 			end
 			if from and (not on or m == n) then
 				local to = if on then m else m - 1
+				-- A RAIL CUT SHORT BY A HAIRPIN'S FAN (DR-17): the bowl begins before the rail has
+				-- run `MinRun` from where the bend wanted it, so it starts earlier instead, back over
+				-- ground that falls as far as that takes, rather than stand no rail at all
+				if not on and fanned and us[to] - us[from] < B.MinRun - 1e-6 then
+					local last = pieces[#pieces]
+					local floor = if last then last[2] else -math.huge
+					local f: number = from
+					while f > 1 and us[to] - us[f] < B.MinRun - 1e-6 and allowed and drop[f - 1] >= B.FallDrop and not fannedAt(f - 1) and us[f - 1] > floor + 1e-6 do
+						f -= 1
+					end
+					from = f
+				end
 				local a, b = us[from], us[to]
+				-- (and failing that, with the section's start behind it, on one reading beside the
+				-- fan's first, as a hairpin's exit may: one of 39.98 studs, the readings a hair
+				-- under `Sample` apart, stood no rail at all on a 25-stud drop)
+				if not on and fanned and b - a < B.MinRun - 1e-6 and us[m] - a >= B.MinRun - 1e-6 and drop[m] >= B.FallDrop then
+					b = us[m]
+				end
 				local carriesIn = from == 1 and railedIn
 				local carriesOut = to == n and reach > len + 1e-6
-				if b > a + 1e-6 and (b - a >= B.MinRun or carriesIn or carriesOut) then
+				if b > a + 1e-6 and (b - a >= B.MinRun - 1e-6 or carriesIn or carriesOut) then
 					table.insert(pieces, { a, b })
 				end
 				from = nil

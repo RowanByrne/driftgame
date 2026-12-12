@@ -62,7 +62,7 @@ local function drawnAsGround(sp, isl, ctx): (number, string, number)
 			-- island fades out, and a share under 2% of a bank moves no ground)
 			if w > 0.02 then
 				local s, dd = sp:project(gx, gz, 120)
-				local off = if s and dd then math.abs(dd) - sp:halfAt(s) else nil -- past the road's own edge there (DR-8)
+				local off = if s and dd then math.abs(dd) - sp:halfAt(s, if dd < 0 then -1 else 1) else nil -- past the road's own edge there (DR-8)
 				if off and off > 3 then
 					local _, _, past = Ground.at(ctx, gx, gz)
 					m += 1
@@ -86,7 +86,8 @@ local function road(dir: number)
 	sp.mountain = Ground.field(SEED, origin, 0)
 	sp:append({ len = 300, k = { 300, 0 }, g = { 40, GRADE, 300, GRADE }, b = { 300, 0 } })
 	local s0 = sp.length
-	local sec = TightHairpin.build(0, GRADE, 0, dir, math.rad(30), GRADE, CLEAR)
+	-- (the shape's grade as the planner gives it: the face's, never steeper than `Grade`)
+	local sec = TightHairpin.build(0, GRADE, 0, dir, math.rad(30), math.sign(GRADE) * math.min(math.abs(GRADE), Config.TightHairpin.Grade), CLEAR)
 	sp:append(sec)
 	sp:append({ len = 300, k = { 300, 0 }, g = { 300, GRADE }, b = { 300, 0 } })
 	return sp, sec, s0
@@ -106,15 +107,36 @@ local function run(check, log, opts)
 		for s = s0, s0 + sec.len, 1 do
 			kmax = math.max(kmax, math.abs(sp:curvatureAt(s)))
 		end
-		local lo, hi = math.huge, 0
+		-- (the legs: `NeckGap` between their edges at the neck, opening steadily in a V of `Spread`)
+		local neck, far, steady = math.huge, 0, true
+		local last = 0
 		for u = 0, C.Parallel, 4 do
 			local ax, az = sp:planAt(e.sA - u)
 			local bx, bz = sp:planAt(e.sB + u)
 			local d = math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
-			lo, hi = math.min(lo, d), math.max(hi, d)
+			if u == 0 then
+				neck = d
+			elseif d < last - 0.05 then
+				steady = false
+			end
+			last, far = d, d
+		end
+		local opens = far - neck
+		local wantOpen = 2 * C.Parallel * math.sin(math.rad(C.Spread) * 0.5)
+		-- (the lobe: wider across than the legs are apart at the neck, measured square to the axis)
+		local nx, nz = sp:planAt(e.sA)
+		local mx, mz = sp:planAt(e.sB)
+		local ux, uz = (mx - nx) / neck, (mz - nz) / neck
+		local wMin, wMax = math.huge, -math.huge
+		for s = e.sA, e.sB, 1 do
+			local px, pz = sp:planAt(s)
+			local w = (px - nx) * ux + (pz - nz) * uz
+			wMin, wMax = math.min(wMin, w), math.max(wMax, w)
 		end
 		check(`{way}: the turn is {C.Radius} studs`, math.abs(1 / kmax - C.Radius) < 0.5, `tightest {fmt(1 / kmax, 2)} studs, {fmt(sec.len, 0)} studs of shape`)
-		check(`{way}: the legs run side by side`, hi - lo < 1 and lo > 2 * C.Radius - 2 and lo < 2 * C.Radius + 6, `centre lines {fmt(lo, 1)} to {fmt(hi, 1)} apart over {C.Parallel} studs`)
+		check(`{way}: the legs come close at the neck`, math.abs(neck - (Config.Road.Width + C.NeckGap)) < 1.5, `centre lines {fmt(neck, 1)} apart (want {Config.Road.Width + C.NeckGap})`)
+		check(`{way}: the legs open in a V from the neck`, steady and math.abs(opens - wantOpen) < 3, `{fmt(opens, 1)} studs wider after {C.Parallel} (want {fmt(wantOpen, 1)})`)
+		check(`{way}: the turn bulges past the neck`, wMax - wMin >= neck + 10, `lobe {fmt(wMax - wMin, 1)} across, neck {fmt(neck, 1)}`)
 		-- the leg out at the shape's end, from the leg in's line
 		local ax, az = sp:planAt(e.sIn)
 		local bx, bz = sp:planAt(e.sA)
@@ -137,7 +159,7 @@ local function run(check, log, opts)
 		local ctx = Ground.context(sp.mountain, sp, isl.minX - 80, isl.minZ - 80, isl.maxX + 80, isl.maxZ + 80)
 		local worstEdge, worstThrough, edgeAt, n = 0, -math.huge, "", 0
 		for s = e.sIn, e.sOut, 2 do
-			local d = -dir * sp:halfAt(s) -- the tarmac's edge at the road's own width here (DR-8)
+			local d = -dir * sp:halfAt(s, -dir) -- the tarmac's edge at the road's own width here (DR-8)
 			local cx, cz = sp:planAt(s)
 			local yaw = sp:yawAt(s)
 			local rx, rz = math.cos(yaw), -math.sin(yaw)
@@ -190,7 +212,7 @@ local function run(check, log, opts)
 				local y = Ground.at(ctx, x, z)
 				-- (only the ground: on the tarmac the road draws itself)
 				local s, dd = sp:project(x, z, 80)
-				local onRoad = s and dd and math.abs(dd) < sp:halfAt(s)
+				local onRoad = s and dd and math.abs(dd) < sp:halfAt(s, if dd < 0 then -1 else 1)
 				-- (only where the island has a say: the cuts and fills beside the road are the
 				-- mountain's, walls on steep ground by design, and GroundTests' to judge)
 				-- (wholly the island only: this road is laid by hand, not fitted to the mountain,
@@ -289,7 +311,7 @@ local function run(check, log, opts)
 							local v = nil
 							if w > 0 then
 								local ps, pd = sp:project(gx, gz, 80)
-								if not (ps and pd and math.abs(pd) < sp:halfAt(ps)) then
+								if not (ps and pd and math.abs(pd) < sp:halfAt(ps, if pd < 0 then -1 else 1)) then
 									v = { (Ground.at(gctx, gx, gz)), (Ground.at(bare, gx, gz)) }
 								end
 							end
@@ -334,7 +356,7 @@ local function run(check, log, opts)
 					end
 				end
 				for s = e.sIn, e.sOut, 4 do
-					local d = -e.dir * sp:halfAt(s) -- (DR-8)
+					local d = -e.dir * sp:halfAt(s, -e.dir) -- (DR-8)
 					local cx, cz = sp:planAt(s)
 					local yaw = sp:yawAt(s)
 					local rx, rz = math.cos(yaw), -math.sin(yaw)

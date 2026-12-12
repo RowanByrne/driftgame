@@ -352,6 +352,88 @@ Measured on synthetic jumps through the real `_advance` at 120 studs/s (8° kick
 
 On 2,800 studs of the endless road the capped view differs from the uncapped one by at most 0.04°.
 
+## Seeing over a hilltop
+
+The user (`DR-14`): *"auto adjust camera height to maintain a certain elevation above the road.
+When you crest or are going uphill, I don't like that you lose visibility of what's coming
+because the camera is so low."*
+
+**The first build was sent back.** It raised the camera whenever the road ahead climbed, up to
+14 studs on every climb. The user: *"the main reason i added it was for situations that occur
+mostly while going downhill. i don't feel a difference when going downhill. i feel it when im
+going uphill and im not sure i like it. the uphill cam i had no issues with"*. Asked which
+downhill moment hid the road, they picked **"Going over a hilltop, the road past the top drops
+out of sight"**. That build is gone: climbs are the approved camera again.
+
+**What was measured before changing anything** (`DebugRoadProbe`, the camera without a lift):
+
+- **Climbs, the flat, dips and straight descents hide nothing.** The road never drops behind
+  itself and never leaves the frame; on a -13° descent it stays in sight past 600 studs. The
+  car's own body covers only the first 16 to 32 studs in front of it, on any grade.
+- **Over a hilltop the road past the top is skimmed, not hidden.** On the sharpest crest the
+  generator lays (8° up into 8° down, `MaxGradeRate`), the 60 studs of road past the top take
+  **3 pixels** of a 1080-line screen when the car is 112 studs short of the top, **12** at 88
+  studs and **27** at 64. The eye sits a fixed 20 studs over the car, so as the car climbs to the
+  top the top is level with the eye's line, and the far side is seen edge-on. Only a higher eye
+  looks down it (`T-291`'s finding); aiming the view cannot.
+
+**The road lift, rebuilt:** "a certain elevation above the road", made exact. For every two
+points of the spline road ahead of the car, out to `RoadLiftAhead` (120 studs), the line through
+them is carried back to where the eye stands. On a plane (a straight climb, the flat, a straight
+descent) every such line *is* the road under the car carried back, and the eye already sits its
+approved height above it. Over a top, the line from the road beyond through the top rises back
+**above** the road under the car: how far above is how much the top is in the way. Less
+`RoadLiftFree` (1 stud), times `RoadLiftShare` (1), capped at `RoadLiftMax` (14 studs), that is
+how far the camera rises. It rises at `RoadLiftRiseRate` (2/s) and comes down at
+`RoadLiftFallRate` (1/s).
+
+- **Only a top ahead of the car lifts it:** a crest, or a descent tipping over into a steeper one.
+  Road behind the car is not read, so a dip never lifts it.
+- **Straight up,** still looking at the same point. A swing up about the car at the same radius
+  was built first and measured worse: for the same height it pitched the view further down and
+  put the car lower on screen.
+- **Off the road's curve, never a ray** and never the car's own height, so the springs and a jump
+  cannot move it, and every machine gets the same answer.
+- **Rendered camera only,** after the hill pitch and before the pan and zoom: nothing the stepped
+  targets read moves. The framing guard (`CamFrameBottom`) reads the raised camera.
+- **No top ahead, and no road** (the garage, the playground): no lift, the approved camera bit for
+  bit. So is `RoadLiftShare = 0`.
+
+Measured in lane 1 through the real camera at 110 studs/s, before = `RoadLiftShare` 0. "Pixels
+past the top" is how much of a 1080-line screen the 60 studs of road past the next top take:
+
+| Car short of the top | Sharpest crest laid (8° into -8°) | The live run's crest (8.5° into -2.5°) |
+|---|---|---|
+| ~110 studs | 3 → **15** px | 11 → **21** px |
+| ~85 studs | 12 → **30** | 21 → **37** |
+| ~60 studs | 27 → **53** | 38 → **59** |
+| ~40 studs | 54 → **93** | 68 → **95** |
+
+| Road | Lift | Same camera as before? |
+|---|---|---|
+| Flat | none | **yes**, every frame to 0.000000000 studs |
+| Straight 12° climb | none | **yes** |
+| Straight -13° descent | none | **yes** |
+| A -10° dip into a +10° climb | none | **yes** |
+| Sharpest crest laid | up to 13.2 studs; eye 24.6 → 34.7 over the car | the view looks down 14.9° at most, against 6.9° |
+| A -2° descent tipping into -12° | up to 11.3 studs | looks down 15.2° at most, against 8.1° |
+| The live run's 8.5° climb, until 180 studs short of its top | none | **yes** |
+| The live run's -3° to -13° descent, which steepens as it goes | up to 5.2 studs | looks down 12.1° at most, against 8.6° |
+
+- **It eases:** the lift moves the eye at most 0.26 studs a frame at 110 studs/s (0.28 at 160).
+  The eye's frame-to-frame change in vertical speed goes from 0.007 to 0.020 studs over a crest,
+  and is unchanged everywhere with no lift.
+- **The car stays framed:** its middle sits at most 0.775 of the way down the screen, against
+  0.765 without.
+- **The cost is the view tilting down over the top,** because the eye is higher and still looks
+  at the car: about 8° more than without at the sharpest crest. That tilt is the camera looking
+  down the far side.
+- `JitterTests` passes unchanged (shimmer 0.0981°): it drives with no road, so the lift does not
+  run there.
+
+**Tuning:** `RoadLiftMax` and `RoadLiftShare` decide how high it goes over a top; `RoadLiftAhead`
+how early before the top it starts; `RoadLiftFallRate` how long it stays up past the top.
+
 ## Left out
 
 - **Anything the player can change**, apart from the wheel's zoom above. All of this is one look,
@@ -400,6 +482,11 @@ and the shake's four), and proved the same way that zeroing them gives that buil
 | `HillPitchMax` | **10°** | Lid on the tip |
 | `HillPitchRate` | **3 /s** | How fast the tip follows the grade |
 | `CamLookLagMax` | **2 studs** | `T-294`: the most the look height may trail the car (soft cap), so a jump stays framed. 0 is the old trail |
+| `RoadLiftAhead`, `RoadLiftSample` | **120, 8 studs** | `DR-14`: how far past the car the road is read for a hilltop, and how often |
+| `RoadLiftFree` | **1 stud** | How far a top may stand in the eye's way before the camera rises, so small undulations do nothing |
+| `RoadLiftShare` | **1** | Studs the camera rises per stud a top stands in the eye's way. 0 is the camera before it |
+| `RoadLiftMax` | **14 studs** | The most the camera is raised |
+| `RoadLiftRiseRate`, `RoadLiftFallRate` | **2 /s, 1 /s** | How fast it rises before a top, and comes back down past it |
 
 **Every one of them must be settable to zero and give exactly today's camera back.** That is the
 test that protects the approved feel, and it is how the roll ships without reopening an argument.

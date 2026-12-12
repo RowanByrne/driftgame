@@ -439,7 +439,7 @@ function SplineGen._terrain(self: Gen, sec: Spline.Section)
 
 	-- Each side on its own, never changing faster than a quarter of a stud per stud, so the
 	-- grass's edge never runs at the car faster than about 14 degrees (smoothstep's steepest
-	-- is 1.5 times that); each side's own width, and a hairpin's apron, from `_slopeRunoff`
+	-- is 1.5 times that); each side's own width from `_slopeRunoff`
 	local function runoff(side: number): { number }
 		if not slope then
 			self.runoff[side] = T.StartRunoff
@@ -749,16 +749,16 @@ end
 -- THE AIM IS WHAT A REAL MOUNTAIN ROAD DOES THERE (the user: "it should get narrow where it
 -- makes sense, then get wider again", not squiggly; then, 2026-12-12, "research how road
 -- width changes irl": wider in tight hairpins, thinner on steep cliffsides):
---   WIDE    a tight hairpin (`WidthHairpin` radius or less, turning `WidthHairpinTurn`
---           degrees or more): curve widening, a car's rear wheels tracking inside its fronts;
---           and a sweeper you drift (`WidthSweeper` to `WidthSweeperMax` radius) where the
+--   WIDE    a sweeper you drift (`WidthSweeper` to `WidthSweeperMax` radius) where the
 --           mountain is not a cliffside (the gentler sweepers are most of the road, so they
 --           stay normal)
 --   NARROW  the road cut into a cliffside: a tight cliff edge (gravel and a rail above the
 --           drop, T-181), a carved apex (the rock to the tarmac's edge, T-182), or the
 --           mountain steep across the section (`WidthSteep`, `steepness`, read by `_terrain`)
---   NORMAL  anything else, and a tight hairpin (`TightHairpin.build`: its shape, its legs
---           side by side, is laid for the normal width)
+--   NORMAL  anything else; a tight hairpin (`TightHairpin.build`: its shape, its legs side by
+--           side, is laid for the normal width, its lobe's fan inside, DR-17); and any bend tighter than `WidthHairpin`
+--           (a hairpin), whose extra room is its FAN on
+--           the inside instead (DR-15, `_fan`), the lanes normal through it
 -- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
 -- stretch never flickers; a new narrow or wide aim takes over at once.
 function SplineGen._width(self: Gen, sec: Spline.Section)
@@ -786,30 +786,34 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 		end
 	end
 	local cliffside = (self.steepness[sec] or 0) >= R.WidthSteep
+	-- (any bend tighter than `WidthHairpin`, the user, 2026-12-12: "any hairpins that are tighter
+	-- than a certain radius"; a hairpin split over two sections is tight in both)
+	local hairpin = sec.tag ~= "Start" and not sec.th and radius <= R.WidthHairpin
 	local want: number? = nil
 	if sec.tag == "Start" then
 		want = R.Width
 	elseif sec.th then
 		want = R.Width
-	elseif radius <= R.WidthHairpin and turn >= R.WidthHairpinTurn then
-		want = R.WidthWide
+	elseif hairpin then
+		want = R.Width
 	elseif sec.gl or carved or cliffside then
 		want = R.WidthNarrow
 	elseif radius >= R.WidthSweeper and radius <= R.WidthSweeperMax then
 		want = R.WidthWide
 	end
-	if want and (want ~= R.Width or sec.th or sec.tag == "Start") then
+	if want and (want ~= R.Width or sec.th or sec.tag == "Start" or hairpin) then
 		memo.aim, memo.holdTo = want, s0 + len + R.WidthHold
 	elseif s0 >= memo.holdTo then
 		memo.aim = R.Width
 	end
 	local aim = memo.aim
 	-- (in Studio, `workspace.__road_width_varies = false`: every road made from then on is the
-	-- normal width throughout, to compare with, and for the tests' before-and-after)
-	if RunService:IsStudio() and workspace:GetAttribute("__road_width_varies") == false then
+	-- normal width throughout, with no fan, to compare with, and for the tests' before-and-after)
+	local varies = not (RunService:IsStudio() and workspace:GetAttribute("__road_width_varies") == false)
+	if not varies then
 		aim = R.Width
 	end
-	local w0 = self.spline:widthAt(self.spline.length)
+	local w0 = self.spline:laneWidthAt(self.spline.length)
 	local ramp = math.abs(aim - w0) / R.WidthRate
 	if ramp < 1e-6 then
 		sec.wd = { len, w0 }
@@ -818,6 +822,177 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 	else
 		sec.wd = { len, w0 + (if aim > w0 then 1 else -1) * R.WidthRate * len }
 	end
+	if varies then
+		if sec.th then
+			-- (a tight hairpin's lobe fans too, DR-17: on the turn's own side only, not where its
+			-- legs bend out, and to the island's tip, `FanTipMin` from the lobe's centre)
+			self:_fan(sec, Config.TightHairpin.Radius, sec.th[5], R.FanTipMin)
+		else
+			self:_fan(sec, if hairpin then radius else nil)
+		end
+	end
+end
+
+-- A HAIRPIN'S FAN (DR-15, the user's photos of real ones): on any bend tighter than
+-- `WidthHairpin` its tarmac fans out on the INSIDE of the turn, past the lanes' edge,
+-- `FanDepth` studs round the held arc (no deeper than leaves `FanInsideMin` to the bend's
+-- centre past the lanes' half, nor than keeps its edge standable), easing in and out within
+-- the stretch at least `FanHold` as tight as the hold, at about `FanRate` studs a stud. Written as `fn`, signed for the inside: + right, - left. It starts
+-- from the fan the road has reached, so a hairpin split over two sections carries its fan on
+-- across the join (tight from the section's start, the same way round) and one still tight
+-- at the section's end holds it there; any fan left over eases out (`radius` nil: not a
+-- hairpin, or one the other way first eases to nothing). `only` (1 left, -1 right) counts only
+-- the bend that way round as tight, and `insideMin` stands for `FanInsideMin` (a tight
+-- hairpin's lobe, DR-17).
+function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: number?, insideMin: number?)
+	local R = Config.Road
+	local len = sec.len
+	local f0 = self.spline:fanAt(self.spline.length)
+	-- easing out what is left, no faster than `FanRate`
+	local function easeOut()
+		if math.abs(f0) > 0.01 then
+			local out = math.abs(f0) / R.FanRate
+			if out <= len - 0.5 then
+				sec.fn = { math.max(out, 0.5), 0, len, 0 }
+			else
+				-- (too short a section to finish: as far as it goes, the next one carries on)
+				sec.fn = { len, f0 - math.sign(f0) * R.FanRate * len }
+			end
+		end
+	end
+	if not radius then
+		easeOut()
+		return
+	end
+	local _, _, _, k0, g0, b0 = self.spline:tip()
+	local kHeld = 1 / radius
+	-- the stretch at least `FanHold` as tight as the hold: from the first knot reaching it to the last
+	local a, b, dir = nil :: number?, 0, 0
+	-- (with `only`, the curvature that way round, signed: a bend the other way is below straight,
+	-- and where the road swings from one to the other is read along that swing)
+	local function mag(k: number): number
+		return if only then k * only else math.abs(k)
+	end
+	local kPrev, sPrev = k0, 0
+	if mag(k0) >= kHeld * R.FanHold then
+		a, dir = 0, if k0 > 0 then 1 else -1
+	end
+	for j = 1, #sec.k, 2 do
+		local sj, kj = sec.k[j], sec.k[j + 1]
+		if mag(kj) >= kHeld * R.FanHold then
+			if not a then
+				-- (where along the ease it reaches that, linearly)
+				local da = mag(kj) - mag(kPrev)
+				a = if da > 1e-12 then sPrev + (sj - sPrev) * math.clamp((kHeld * R.FanHold - mag(kPrev)) / da, 0, 1) else sj
+			end
+			b = sj
+			dir = if kj > 0 then 1 else -1
+		elseif a and b == sPrev then
+			local db = mag(kPrev) - mag(kj)
+			b = if db > 1e-12 then sPrev + (sj - sPrev) * math.clamp((mag(kPrev) - kHeld * R.FanHold) / db, 0, 1) else sPrev
+		end
+		kPrev, sPrev = kj, sj
+	end
+	if not a or b - a < 1 then
+		easeOut()
+		return
+	end
+	-- the inside: a left turn (k > 0) has its inside on the left
+	local inside = -dir
+	local carried = a <= 1 and f0 * inside > 0 -- the same hairpin, on from the last section
+	local runsOn = b >= len - 1 -- still tight at the section's end
+	-- (a tight hairpin's lobe fans nearer its centre, where an edge moving along the road swings
+	-- across the ground faster by as much: eased at `FanTipRate`, DR-17)
+	local rate = if insideMin then R.FanTipRate else R.FanRate
+	-- the knots for a fan `depth` deep, from `f0`: in order, the last at `len`. EVERY CHANGE AT
+	-- NO MORE THAN `FanRate`: a knot that would come sooner is put later (or, past the section,
+	-- left for the next to carry on), so the fan's edge never steps
+	local function knotsFor(depth: number): { number }
+		local f = inside * depth
+		-- (in and out within the tight stretch itself, where the grass inside the bend is still
+		-- its narrow strip: eased on past it, a fan's edge curved away under wide grass faster
+		-- than the drawn ground follows, most of a stud off at its outer edge, measured)
+		local ease = depth / rate
+		local ks: { number } = {}
+		local lastU, lastV = 0, f0
+		local function add(u: number, v: number)
+			u = math.max(u, lastU + math.max(math.abs(v - lastV) / rate, 0.5))
+			if u <= len - 0.5 then
+				table.insert(ks, u)
+				table.insert(ks, v)
+				lastU, lastV = u, v
+			end
+		end
+		if f0 * inside > 0 then
+			-- (the same way round: on from the fan the road has, the same hairpin carried over
+			-- the join or the next one close behind)
+			add(if carried then 0 else a + ease, f)
+		else
+			if math.abs(f0) > 0.01 then
+				-- (a fan the other way, or one left over: gone before this one starts)
+				add(0, 0)
+			end
+			add(a, 0)
+			add(a + ease, f)
+		end
+		if not runsOn then
+			add(b - ease, f)
+			add(b, 0)
+		end
+		-- the last knot at the section's end, holding what it reached
+		table.insert(ks, len)
+		table.insert(ks, lastV)
+		return ks
+	end
+	-- NO STEEPER AT ITS EDGE THAN THE CAR CAN STAND ON (`MaxSurfaceTilt`, less `FanTiltMargin`):
+	-- the inside of a turn on a grade climbs as much over a shorter way round, so the nearer
+	-- the fan's edge comes to the bend's centre the steeper it leans (`Spline.normalAt`'s
+	-- along-slope, read off the section's own knots, straight between them)
+	local function along(v0: number, knots: { number }, u: number): (number, number)
+		local s, v = 0, v0
+		for j = 1, #knots, 2 do
+			local s1, v1 = knots[j], knots[j + 1]
+			if u <= s1 then
+				local L = s1 - s
+				local slope = if L > 0 then (v1 - v) / L else 0
+				return v + slope * (u - s), slope
+			end
+			s, v = s1, v1
+		end
+		return v, 0
+	end
+	local lanes = self.spline:laneWidthAt(self.spline.length) * 0.5
+	local most = math.tan(math.rad(R.MaxSurfaceTilt - R.FanTiltMargin))
+	local function standable(ks: { number }): boolean
+		for u = 0, len, 2 do
+			local fan = along(f0, ks, u)
+			if fan * inside > 0 then
+				local d = inside * (lanes + math.abs(fan))
+				local k = along(k0, sec.k, u)
+				local g = along(g0, sec.g, u)
+				local bank, bSlope = along(b0, sec.b, u)
+				local tb, cb = math.tan(bank), math.cos(bank)
+				local slope = (g + d * bSlope / (cb * cb)) / math.max(0.05, 1 + k * d)
+				if slope * slope + tb * tb > most * most then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	-- (no deeper than it can ease in and out of within the tight stretch, at `FanRate`)
+	local eases = (if carried then 0 else 1) + (if runsOn then 0 else 1)
+	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - (insideMin or R.FanInsideMin), if eases > 0 then math.floor(rate * (b - a) / eases * 0.9) else R.FanDepth)
+	local ks = knotsFor(math.max(depth, 0))
+	while depth >= R.FanPaintFrom and not standable(ks) do
+		depth -= 1
+		ks = knotsFor(depth)
+	end
+	if depth < R.FanPaintFrom then
+		easeOut()
+		return
+	end
+	sec.fn = ks
 end
 
 -- A client's copy: the same road from the same sections, with no choosing.
@@ -1012,11 +1187,12 @@ local function walk(x: number, z: number, yaw0: number, k0: number, knots: { num
 end
 
 -- A ground run's runoff along a section, from the mountain's side slope (T-228):
--- {ds, left width, right width, steepness, left apron?, right apron?} every
--- `RunoffSlopeEvery` studs or so, the last at its end. From `Ground.steepness` (0 shallow,
--- 1 steep): `RunoffWide` on shallow ground to `RunoffThin` on steep, each side its own
--- (DR-8): the uphill side, the cut bank's, closes in `RunoffUphill` times sooner; and the
--- outside of a bend tighter than `ApronRadius` is at least its `Apron` (1 or 0 flags it).
+-- {ds, left width, right width, steepness} every `RunoffSlopeEvery` studs or so, the last at
+-- its end. From `Ground.steepness` (0 shallow, 1 steep): `RunoffWide` on shallow ground to
+-- `RunoffThin` on steep, each side its own (DR-8): the uphill side, the cut bank's, closes in
+-- `RunoffUphill` times sooner. (A deep apron outside a hairpin was tried and taken out: the
+-- user's photos of real ones have the barrier close outside, and the room is the tarmac's
+-- fan inside, DR-15.)
 function SplineGen._slopeRunoff(self: Gen, sec: Spline.Section): { { number } }
 	local G = Config.Spline.Ground
 	local f = self.ground :: Ground.Field
@@ -1024,18 +1200,6 @@ function SplineGen._slopeRunoff(self: Gen, sec: Spline.Section): { { number } }
 	local n = math.max(1, math.ceil(len / G.RunoffSlopeEvery - 1e-9))
 	local x0, z0, yaw0, k0 = self.spline:tip()
 	local D = G.SideSpan
-	local kApron = 1 / G.ApronRadius
-	local function kAt(u: number): number
-		local s, k = 0, k0
-		for j = 1, #sec.k, 2 do
-			local s1, k1 = sec.k[j], sec.k[j + 1]
-			if u <= s1 then
-				return if s1 > s then k + (k1 - k) * (u - s) / (s1 - s) else k1
-			end
-			s, k = s1, k1
-		end
-		return k
-	end
 	local out: { { number } } = {}
 	walk(x0, z0, yaw0, k0, sec.k, len / n, len / n, function(u, x, z)
 		if #out < n then
@@ -1044,25 +1208,16 @@ function SplineGen._slopeRunoff(self: Gen, sec: Spline.Section): { { number } }
 			local q = Ground.steepness(f, x, z, rx, rz)
 			local up = if Ground.h(f, x + rx * D, z + rz * D) >= Ground.h(f, x - rx * D, z - rz * D) then 1 else -1
 			local w = { [-1] = 0, [1] = 0 }
-			local apron = { [-1] = 0, [1] = 0 }
 			for _, side in { -1, 1 } do
 				local qs = if side == up then math.min(1, q * G.RunoffUphill) else q
 				w[side] = G.RunoffWide + (G.RunoffThin - G.RunoffWide) * qs
 			end
-			local k = kAt(u)
-			if math.abs(k) >= kApron then
-				local outside = if k > 0 then 1 else -1
-				local a = G.Apron[1] + (G.Apron[2] - G.Apron[1]) * q
-				if a > w[outside] then
-					w[outside], apron[outside] = a, 1
-				end
-			end
-			table.insert(out, { if #out == n - 1 then len else u, w[-1], w[1], q, apron[-1], apron[1] })
+			table.insert(out, { if #out == n - 1 then len else u, w[-1], w[1], q })
 		end
 		return true
 	end)
 	if #out == 0 then
-		table.insert(out, { len, self.runoff[-1], self.runoff[1], 0, 0, 0 })
+		table.insert(out, { len, self.runoff[-1], self.runoff[1], 0 })
 	elseif out[#out][1] < len then
 		out[#out][1] = len
 	end
@@ -1078,7 +1233,8 @@ end
 -- `u` the points, `k` the curvature there, `drop[side]` how far the mountain is below the
 -- grass's outer edge `Probe` studs past it (on the inside of a bend scaled from nearer,
 -- `InsideReach`; -huge where the bend encloses that side). Negative: the ground rises.
-export type Drops = { u: { number }, k: { number }, drop: { [number]: { number } } }
+-- `fan` the hairpin fan there, signed (DR-15)
+export type Drops = { u: { number }, k: { number }, drop: { [number]: { number } }, fan: { number } }
 -- How it is read: the planner's own (`Config.Spline.Terrain.Drop*`), or the dressing's.
 export type DropReading = { Probe: number, ProbeMin: number, InsideReach: number, Sample: number }
 
@@ -1102,6 +1258,26 @@ local function knotAlong(v0: number, knots: { number }, u: number): number
 	return v
 end
 
+-- The same, EASED between its knots (smoothstep) as the spline eases its runoff, width and
+-- fan (`Spline` tracks with `ease`): where a reading is sensitive to a few studs, as a fan's
+-- edge on a hairpin's inside is (DR-15)
+local function knotEased(v0: number, knots: { number }, u: number): number
+	local s, v = 0, v0
+	for j = 1, #knots, 2 do
+		local s1, v1 = knots[j], knots[j + 1]
+		if u <= s1 then
+			local L = s1 - s
+			if L <= 0 then
+				return v1
+			end
+			local t = (u - s) / L
+			return v + (v1 - v) * t * t * (3 - 2 * t)
+		end
+		s, v = s1, v1
+	end
+	return v
+end
+
 -- The drop beside `sec`, a section about to be laid at the road's tip. `startRun`: each
 -- side's runoff as the section starts (its knots carry on from it). `P`: how to read it
 -- (the planner's own when nil).
@@ -1109,8 +1285,10 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 	local T = Config.Spline.Terrain
 	local R = P or plannerReading()
 	-- the tarmac's edge (DR-8): the section's own width once it has one (the dressing reads
-	-- it), else the width the road has reached, which a section with none holds
-	local w0 = self.spline:widthAt(self.spline.length)
+	-- it), else the width the road has reached, which a section with none holds; and its fan
+	-- on the fan's side the same way (DR-15)
+	local w0 = self.spline:laneWidthAt(self.spline.length)
+	local f0 = self.spline:fanAt(self.spline.length)
 	local f = self.ground
 	local len = sec.len
 	local n = math.max(1, math.ceil(len / R.Sample - 1e-9))
@@ -1128,6 +1306,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		us[#us] = len
 	end
 	local ks: { number } = {}
+	local fans: { number } = {}
 	local drop: { [number]: { number } } = { [-1] = {}, [1] = {} }
 	for i, u in us do
 		local k = knotAlong(k0, sec.k, u)
@@ -1136,12 +1315,20 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		local y = yawAlong(y0, g0, sec.g, u) -- (the height is the grade's integral, as the yaw is the curvature's)
 		local tb = math.tan(knotAlong(b0, sec.b, u))
 		local rx, rz = math.cos(yaw), -math.sin(yaw)
-		local half = (if sec.wd then knotAlong(w0, sec.wd, u) else w0) * 0.5
+		local lanes = (if sec.wd then knotAlong(w0, sec.wd, u) else w0) * 0.5
+		local fan = if sec.fn then knotEased(f0, sec.fn, u) else f0
+		fans[i] = fan
 		for _, side in { -1, 1 } do
+			local half = lanes + (if fan * side > 0 then math.abs(fan) else 0)
 			local w = knotAlong(startRun[side], (if side < 0 then sec.rl else sec.rr) :: { number }, u)
 			local inside = k ~= 0 and (k > 0) == (side < 0)
 			if inside then
-				w = math.min(w, math.max(T.InsideShare / math.abs(k) - half, 0)) -- as `Spline.runoffAt`
+				-- as `Spline.runoffAt`: and beside a fan, never under `FanGrass` (DR-15)
+				local limit = T.InsideShare / math.abs(k) - half
+				if fan * side > 0 then
+					limit = math.max(limit, math.min(w, Config.Road.FanGrass))
+				end
+				w = math.min(w, math.max(limit, 0))
 			end
 			-- the grass's outer edge, as `Spline.terrainY` has it
 			local edgeY = y + side * tb * (half + w * 0.5) - T.RoadLip
@@ -1157,7 +1344,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 			end
 		end
 	end
-	return { u = us, k = ks, drop = drop }
+	return { u = us, k = ks, drop = drop, fan = fans }
 end
 
 -- The same drop read off a LAID road with a mountain, at `s` on `side`, and the grass's edge
@@ -1166,7 +1353,7 @@ end
 function SplineGen.dropBeside(sp: Spline.Spline, s: number, side: number, P: DropReading?): (number, number?, number?, number?)
 	local T = Config.Spline.Terrain
 	local R = P or plannerReading()
-	local half = sp:halfAt(s) -- (the tarmac's edge there, DR-8)
+	local half = sp:halfAt(s, side) -- (the tarmac's edge there, DR-8; a fan's, DR-15)
 	local k = sp:curvatureAt(s)
 	local w = sp:runoffAt(s, side)
 	local inside = k ~= 0 and (k > 0) == (side < 0)

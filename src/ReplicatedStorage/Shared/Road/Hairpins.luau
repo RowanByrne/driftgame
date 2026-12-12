@@ -356,7 +356,7 @@ function Hairpins.locate(spline: any, pos: Vector3, hint: number?): (number?, nu
 	if hint then
 		s, d = spline:projectFrom(pos.X, pos.Z, hint)
 	end
-	local reach = Config.Road.WidthWide * 0.5 + 60
+	local reach = Config.Road.EdgeReach + 60
 	if not s or not d or math.abs(d) > reach then
 		s, d = spline:project(pos.X, pos.Z, reach)
 	end

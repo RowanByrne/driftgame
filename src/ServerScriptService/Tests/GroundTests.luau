@@ -107,7 +107,7 @@ local function run(check, opts)
 			-- no ground above the road's surface or its runoff, and the edge meets it
 			for s = s0, s0 + step, 8 do
 				for _, side in { -1, 1 } do
-					local w = sp:halfAt(s) + sp:runoffAt(s, side) -- the road's own width here (DR-8)
+					local w = sp:halfAt(s, side) + sp:runoffAt(s, side) -- the road's own width here (DR-8)
 					for _, share in { 0, 0.3, 0.6, 0.9, 1 } do
 						local d = side * w * share
 						local px, py, pz = sp:terrainXYZ(s, d)
@@ -428,7 +428,7 @@ function Tests.profile(_, opts)
 			local rx, rz = math.cos(yaw), -math.sin(yaw)
 			local above = {}
 			for _, side in { -1, 1 } do
-				local w = sp:halfAt(s) + sp:runoffAt(s, side) -- the road's own width here (DR-8)
+				local w = sp:halfAt(s, side) + sp:runoffAt(s, side) -- the road's own width here (DR-8)
 				local d = side * (w + out)
 				above[side] = Ground.h(field, x + rx * d, z + rz * d) - sp:terrainY(s, side * w)
 			end
