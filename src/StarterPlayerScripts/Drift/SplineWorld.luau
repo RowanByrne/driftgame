@@ -18,7 +18,8 @@
 --                the tarmac's edge where one stands. The car's footprint is six points (its
 --                corners and the middle of each long side), and the step is cut where the
 --                first of them would cross a wall. A grove's tree trunks (T-183) are
---                circles met by the whole box (`Road/SplineGrove`)
+--                circles met by the whole box (`Road/SplineGrove`), and so are the corners
+--                of each run of K-rail's two ends (DR-10)
 --   penetration  the deepest point already past a wall, and the way back out
 --   edge         nothing: the road has no steps
 --
@@ -65,6 +66,8 @@ local REACH_PAST_EDGE = 30
 
 -- How a wall stop is counted.
 local KIND_SIDE, KIND_KRAIL, KIND_CLOSING, KIND_TREE, KIND_GROUND = 1, 2, 3, 4, 5
+
+local RAIL_SIDES = { 1, -1 }
 
 -- WHAT WAS HIT, AND BY WHICH PART OF THE CAR (T-297, features/score-events.md "Contracts"):
 -- handed to the model as `sweep`'s and `penetration`'s third and fourth returns, for the
@@ -354,17 +357,110 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 	end
 
 	-- A K-RAIL is a slab on the tarmac's edge, `railT` thick: solid from both sides, as the
-	-- closing barrier is. Is one standing at (s, d) for a car at `carY`?
+	-- closing barrier is, and the corners of its run's two ends are met by the whole box (below).
+	--
+	-- IT STANDS BESIDE THE CAR UNTIL THE CAR'S WHEELS CLEAR ITS TOP (DR-10), not its box. The
+	-- box is only the middle of the body, `bh` either side of the car's middle, and a car that
+	-- hits a rail on a banked bend leaves the ground: it was climbing the bank as it crossed it,
+	-- and the hit stops the climb but not the body, which flies on up on its springs. Measured,
+	-- a 140 studs/s hit at 60 degrees on a 6-degree bank: its box was over the rail's top a
+	-- fifth of a second later, with its wheels still well below it, so the rail stopped standing
+	-- for it and the drivetrain pushed its nose on into the rail.
+	local function railBeside(s: number, side: number, carY: number): boolean
+		local footY = spline:terrainY(s, side * spline:halfAt(s)) -- (the tarmac's edge there, DR-8)
+		return carY - C.RideHeight < footY + T.KRailHeight and carY + bh > footY - R.Thickness
+	end
+
+	-- Is one standing at (s, d) for a car at `carY`?
 	local function kRailStands(s: number, d: number, carY: number): (number?, number?)
 		local side = if d >= 0 then 1 else -1
 		local a, b = spline:kRailAt(s, side)
 		if not a then
 			return nil, nil
 		end
-		if not standsBeside(s, side * spline:halfAt(s), T.KRailHeight, carY) then
+		if not railBeside(s, side, carY) then
 			return nil, nil
 		end
 		return a, b
+	end
+
+	-- WHICH SIDE OF A RAIL THE CAR IS ON, and so which face of it is the wall for EVERY point of
+	-- the car: the car's middle decides (DR-10), `dc` its lateral (nil is a middle too far out to
+	-- find, which is not the road's side). It used to be each point's own: whichever face the
+	-- point started on. That is a trap. Anything that once put a point past the rail's middle --
+	-- the run's end slipping between the outline points, the car bounced up over the top -- left
+	-- that point held by the BACK face while the rest of the car was held by the front one, and
+	-- the car sat astride the rail, stuck on it. Now a point past the face on the car's side,
+	-- however far, is pushed back out of it.
+	-- (`sc` the car's middle along the road: the tarmac's edge is read there, DR-8)
+	local function onRoadSide(sc: number?, dc: number?, side: number): boolean
+		return sc ~= nil and dc ~= nil and dc * side < spline:halfAt(sc) + railT * 0.5
+	end
+
+	-- Does the rail on `side` stop at `s`, rather than carry on as the next run? An end of a run
+	-- another run carries on from is no end.
+	local function railEnds(s: number, side: number, past: number): boolean
+		return spline:kRailAt(s + past, side) == nil
+	end
+
+	-- THE CORNERS OF A RUN'S ENDS ARE MET BY THE CAR'S WHOLE BOX (DR-10), as a grove's trunks
+	-- are (`Road/SplineGrove`), because the end of a rail is narrower than the gaps between the
+	-- car's outline points: driven at along the road, it slipped between the two front corners
+	-- and the car rode on up the rail astride it. With its two corners kept out of the box and
+	-- the box's own corners kept out of the slab, nothing of either is ever inside the other.
+	-- `ends` holds x, z, s and side for each corner near the car; looked for again only once the
+	-- car has moved `ENDS_AGAIN` along the road, or the road has grown.
+	local ENDS_REACH = 40 -- studs along the road either side of the car an end is looked for
+	local ENDS_AGAIN = 10
+	local ends: { number } = {}
+	local endsAt, endsLength = math.huge, -1
+	local function endsNear(s: number)
+		if math.abs(s - endsAt) < ENDS_AGAIN and spline.length == endsLength then
+			return
+		end
+		endsAt, endsLength = s, spline.length
+		table.clear(ends)
+		for _, side in RAIL_SIDES do
+			local runs = spline:kRailsIn(s - ENDS_REACH, s + ENDS_REACH, side)
+			for i = 1, #runs, 2 do
+				for k = 0, 1 do
+					local sEnd = runs[i + k]
+					if railEnds(sEnd, side, if k == 0 then -0.05 else 0.05) then
+						local cx, cz = spline:planAt(sEnd)
+						local yaw = spline:yawAt(sEnd)
+						local h = spline:halfAt(sEnd) -- (the tarmac's edge at the end, DR-8)
+						for _, across in { h, h + railT } do
+							table.insert(ends, cx + side * across * math.cos(yaw))
+							table.insert(ends, cz - side * across * math.sin(yaw))
+							table.insert(ends, sEnd)
+							table.insert(ends, side)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- The gap between the car's box (centre px, pz; right and forward axes; half width and
+	-- length) and an upright circle (tx, tz, radius; a point at 0): positive clear, negative
+	-- overlapping; and the way the car goes to get clear (unit, flat). `Road/SplineGrove`'s,
+	-- for its trunks.
+	local function boxGap(px: number, pz: number, rx: number, rz: number, fx: number, fz: number, hw: number, hl: number, tx: number, tz: number, tr: number): (number, number, number)
+		local ex, ez = tx - px, tz - pz
+		local lx, lz = ex * rx + ez * rz, ex * fx + ez * fz
+		local qx, qz = math.abs(lx) - hw, math.abs(lz) - hl
+		local gx, gz, dist
+		if qx > 0 or qz > 0 then
+			local ox, oz = math.max(qx, 0), math.max(qz, 0)
+			local m = math.sqrt(ox * ox + oz * oz)
+			dist = m - tr
+			gx, gz = ox / m * (if lx < 0 then -1 else 1), oz / m * (if lz < 0 then -1 else 1)
+		elseif qx > qz then
+			dist, gx, gz = qx - tr, if lx < 0 then -1 else 1, 0
+		else
+			dist, gx, gz = qz - tr, 0, if lz < 0 then -1 else 1
+		end
+		return dist, -(gx * rx + gz * fx), -(gx * rz + gz * fz)
 	end
 
 	local function lateralNormal(s: number, side: number): Vector3
@@ -409,6 +505,8 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 		footprint(from, yaw, fromPts)
 		footprint(to, yaw, toPts)
 		local hint = self.hint
+		-- the car's middle: which side of each rail it is on (DR-10)
+		local sc, dc = locate(from.X, from.Z, hint)
 		local best, bestN, bestKind = math.huge, nil :: Vector3?, 0
 		local point = 0 -- the outline point being asked about; 0 is the whole box (a tree)
 		for k = 1, 6 do
@@ -448,11 +546,11 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 					local m1, n = sideWall(s1, d1)
 					consider(m0, m1, n, KIND_SIDE)
 				end
-				-- a K-rail standing at both ends: whichever face the point started on
+				-- a K-rail standing at both ends: the face on the car's side of it (DR-10)
 				if kRailStands(s1, d1, to.Y) and spline:kRailAt(s0, side) then
 					local a0, a1 = math.abs(d0), math.abs(d1)
-					local h0, h1 = spline:halfAt(s0), spline:halfAt(s1)
-					if a0 < h0 + railT * 0.5 then
+					local h0, h1 = spline:halfAt(s0), spline:halfAt(s1) -- (the tarmac's edge at each end, DR-8)
+					if onRoadSide(sc, dc, side) then
 						consider(h0 - a0, h1 - a1, lateralNormal(s1, -side), KIND_KRAIL)
 					else
 						consider(a0 - h0 - railT, a1 - h1 - railT, lateralNormal(s1, side), KIND_KRAIL)
@@ -487,6 +585,42 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 			local m0, m1, n = SplineGrove.sweep(spline, hint, from, to, fwd, right, hw, hl, bh)
 			if m0 and m1 and n then
 				consider(m0, m1, n, KIND_TREE)
+			end
+		end
+		-- THE CORNERS OF THE RAILS' RUNS' ENDS (DR-10): against the whole box, as the trunks
+		if sc then
+			endsNear(sc)
+			if #ends > 0 then
+				local hw, hl = boxReach(from, yaw)
+				local fwd, right = Model.axes(yaw)
+				local rx, rz, fx, fz = right.X, right.Z, fwd.X, fwd.Z
+				local dx, dz = to.X - from.X, to.Z - from.Z
+				for i = 1, #ends, 4 do
+					local cx, cz = ends[i], ends[i + 1]
+					if railBeside(ends[i + 2], ends[i + 3], from.Y) then
+						local g0, ox0, oz0 = boxGap(from.X, from.Z, rx, rz, fx, fz, hw, hl, cx, cz, 0)
+						local g1 = boxGap(to.X, to.Z, rx, rz, fx, fz, hw, hl, cx, cz, 0)
+						if g0 <= 0 then
+							-- already touching: going in further is stopped at once
+							if g1 < g0 then
+								consider(g0, g1, Vector3.new(ox0, 0, oz0), KIND_KRAIL)
+							end
+						elseif g1 < 0 then
+							-- the moment it touches, by halving: the gap along a straight move is convex
+							local lo, hi = 0, 1
+							for _ = 1, 12 do
+								local m = (lo + hi) * 0.5
+								if boxGap(from.X + dx * m, from.Z + dz * m, rx, rz, fx, fz, hw, hl, cx, cz, 0) > 0 then
+									lo = m
+								else
+									hi = m
+								end
+							end
+							local _, ox, oz = boxGap(from.X + dx * hi, from.Z + dz * hi, rx, rz, fx, fz, hw, hl, cx, cz, 0)
+							consider(lo, lo - 1, Vector3.new(ox, 0, oz), KIND_KRAIL)
+						end
+					end
+				end
 			end
 		end
 		if bestN then
@@ -553,6 +687,8 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 		local worstKind, inside = 0, 0
 		local hint = self.hint
 		local point = 0
+		-- the car's middle: which side of each rail it is on (DR-10)
+		local sc, dc = locate(pos.X, pos.Z, hint)
 		local function take(depth: number, n: Vector3, kind: number)
 			if depth > 0 and point > 0 then
 				inside = bit32.bor(inside, bit32.lshift(1, point - 1))
@@ -571,28 +707,35 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 					local m, n = sideWall(s, d)
 					take(PENETRATION_MARGIN - m, n, KIND_SIDE)
 				end
-				-- inside a K-rail: out of whichever of its four faces is nearest
+				-- in a K-rail, or past it: back out of the face on the car's side of it, however
+				-- far past that face the point is (DR-10); or out of the run's end, if that is
+				-- nearer and the run does end there
 				local a, b = kRailStands(s, d, pos.Y)
-				local ad = math.abs(d)
-				local half = spline:halfAt(s)
-				if a and b and ad > half - PENETRATION_MARGIN and ad < half + railT + PENETRATION_MARGIN then
-					local stretch = math.max(0.2, 1 + spline:curvatureAt(s) * d)
-					local yawS = spline:yawAt(s)
-					local fwd = Vector3.new(-math.sin(yawS), 0, -math.cos(yawS))
-					local depth, dir = ad - half + PENETRATION_MARGIN, lateralNormal(s, -side)
-					local out = half + railT - ad + PENETRATION_MARGIN
-					if out < depth then
-						depth, dir = out, lateralNormal(s, side)
+				if a and b then
+					local ad = math.abs(d)
+					local half = spline:halfAt(s) -- (the tarmac's edge there, DR-8)
+					local depth, dir = 0, nil :: Vector3?
+					if onRoadSide(sc, dc, side) then
+						if ad > half - PENETRATION_MARGIN then
+							depth, dir = ad - half + PENETRATION_MARGIN, lateralNormal(s, -side)
+						end
+					elseif ad < half + railT + PENETRATION_MARGIN then
+						depth, dir = half + railT - ad + PENETRATION_MARGIN, lateralNormal(s, side)
 					end
-					local back = (s - a) * stretch + PENETRATION_MARGIN
-					if back < depth then
-						depth, dir = back, -fwd
+					if dir then
+						local stretch = math.max(0.2, 1 + spline:curvatureAt(s) * d)
+						local yawS = spline:yawAt(s)
+						local fwd = Vector3.new(-math.sin(yawS), 0, -math.cos(yawS))
+						local back = (s - a) * stretch + PENETRATION_MARGIN
+						if back < depth and railEnds(a, side, -0.05) then
+							depth, dir = back, -fwd
+						end
+						local ahead = (b - s) * stretch + PENETRATION_MARGIN
+						if ahead < depth and railEnds(b, side, 0.05) then
+							depth, dir = ahead, fwd
+						end
+						take(depth, dir :: Vector3, KIND_KRAIL)
 					end
-					local ahead = (b - s) * stretch + PENETRATION_MARGIN
-					if ahead < depth then
-						depth, dir = ahead, fwd
-					end
-					take(depth, dir, KIND_KRAIL)
 				end
 			end
 			-- into ground too steep to drive (T-258): back out downhill
@@ -622,6 +765,22 @@ function SplineWorld.new(spline: Spline.Spline, base: Model.World?): SplineWorld
 			local depth, n = SplineGrove.push(spline, hint, pos, fwd, right, hw, hl, bh, PENETRATION_MARGIN)
 			if n then
 				take(depth, n, KIND_TREE)
+			end
+		end
+		-- a corner of a rail's end inside the box (DR-10): off it the nearest way, as off a trunk
+		if sc then
+			endsNear(sc)
+			if #ends > 0 then
+				local hw, hl = boxReach(pos, yaw)
+				local fwd, right = Model.axes(yaw)
+				for i = 1, #ends, 4 do
+					if railBeside(ends[i + 2], ends[i + 3], pos.Y) then
+						local g, ox, oz = boxGap(pos.X, pos.Z, right.X, right.Z, fwd.X, fwd.Z, hw, hl, ends[i], ends[i + 1], 0)
+						if PENETRATION_MARGIN - g > 0 then
+							take(PENETRATION_MARGIN - g, Vector3.new(ox, 0, oz), KIND_KRAIL)
+						end
+					end
+				end
 			end
 		end
 		local dir: Vector3?, depth = worstN, worst
