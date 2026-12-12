@@ -94,7 +94,7 @@ None.
 - On the 32 more seeds today's road would itself fail "no doubling back" (4 times, the furthest 1 332); with the guard it doubles back as often, never as far.
 - **At 400 studs** (2026-12-11, `StraightGuard` 250) the guard left no climb or descent over one bar planned turns' own too, but walled in 1 600 studs of climbs and 600 of descents and failed two `RangeTests` checks: doubling back (2 times, at most 1) and the trench (832 studs over 60 deep on seed 3, at most 600).
 - A different road anywhere changes every leg after it, so walls, cuts and fills move seed by seed both ways: most of the walls left are on seeds 2 (475 and 350) and 7 to 100 000 (625 and 250).
-- **In a lane:** lane 4, seed 2 (its first climb has 8 long straights today, 1 with the guard). A quiet one-player playtest, no script errors. The user compares it with the Main place on the same seed (admin console `seed 2`).
+- **In a lane:** lane 4, seed 2 (its first climb has 8 long straights today, 1 with the guard). At 400 studs a quiet one-player playtest on seed 2 laid the guarded road piece for piece in the live game, the client drew it, no script errors; at 600 the playtest was skipped (Studio's test runs hung across the lanes on 2026-12-12). The user compares it with the Main place on the same seed (admin console `seed 2`).
 
 ## Open questions
 
