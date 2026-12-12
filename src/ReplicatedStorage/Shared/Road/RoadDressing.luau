@@ -247,7 +247,18 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				-- the drop reaches `HairpinDrop` there, it is railed now and carried on (`bendOut`)
 				local tail = tight and j == n and most < B.HairpinDrop and drop[n] >= B.FallDrop and self:_dropAhead(sec, side) >= B.HairpinDrop
 				if carried or (side == dir and most >= B.CornerDrop) or (tight and most >= B.HairpinDrop) or tail then
-					table.insert(windows, { us[i] - B.LeadIn, us[j] + (if tight then B.HairpinRunOut else B.RunOut) })
+					local runOut = us[j] + (if tight then B.HairpinRunOut else B.RunOut)
+					if tight then
+						-- (a hairpin whose drop opens only at its exit (DR-15: past a fan) may run
+						-- on one reading more to make `MinRun`, rather than stand no rail at all)
+						for m = i, j do
+							if drop[m] >= B.FallDrop then
+								runOut = math.max(runOut, math.min(us[m] + B.MinRun, us[j] + B.HairpinRunOut + B.Sample))
+								break
+							end
+						end
+					end
+					table.insert(windows, { us[i] - B.LeadIn, runOut })
 					if j == n then
 						bendOut, tightOut = dir, tight
 					end
