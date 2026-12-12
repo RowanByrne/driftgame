@@ -1147,7 +1147,8 @@ end
 -- `u` the points, `k` the curvature there, `drop[side]` how far the mountain is below the
 -- grass's outer edge `Probe` studs past it (on the inside of a bend scaled from nearer,
 -- `InsideReach`; -huge where the bend encloses that side). Negative: the ground rises.
-export type Drops = { u: { number }, k: { number }, drop: { [number]: { number } } }
+-- `fan` the hairpin fan there, signed (DR-15)
+export type Drops = { u: { number }, k: { number }, drop: { [number]: { number } }, fan: { number } }
 -- How it is read: the planner's own (`Config.Spline.Terrain.Drop*`), or the dressing's.
 export type DropReading = { Probe: number, ProbeMin: number, InsideReach: number, Sample: number }
 
@@ -1219,6 +1220,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		us[#us] = len
 	end
 	local ks: { number } = {}
+	local fans: { number } = {}
 	local drop: { [number]: { number } } = { [-1] = {}, [1] = {} }
 	for i, u in us do
 		local k = knotAlong(k0, sec.k, u)
@@ -1229,6 +1231,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		local rx, rz = math.cos(yaw), -math.sin(yaw)
 		local lanes = (if sec.wd then knotAlong(w0, sec.wd, u) else w0) * 0.5
 		local fan = if sec.fn then knotEased(f0, sec.fn, u) else f0
+		fans[i] = fan
 		for _, side in { -1, 1 } do
 			local half = lanes + (if fan * side > 0 then math.abs(fan) else 0)
 			local w = knotAlong(startRun[side], (if side < 0 then sec.rl else sec.rr) :: { number }, u)
@@ -1255,7 +1258,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 			end
 		end
 	end
-	return { u = us, k = ks, drop = drop }
+	return { u = us, k = ks, drop = drop, fan = fans }
 end
 
 -- The same drop read off a LAID road with a mountain, at `s` on `side`, and the grass's edge
