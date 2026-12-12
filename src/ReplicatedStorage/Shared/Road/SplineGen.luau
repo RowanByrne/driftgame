@@ -414,7 +414,7 @@ function SplineGen._terrain(self: Gen, sec: Spline.Section)
 
 	-- Each side on its own, never changing faster than a quarter of a stud per stud, so the
 	-- grass's edge never runs at the car faster than about 14 degrees (smoothstep's steepest
-	-- is 1.5 times that); a hairpin's apron opens at `ApronRate` (DR-8)
+	-- is 1.5 times that); each side's own width, and a hairpin's apron, from `_slopeRunoff`
 	local function runoff(side: number): { number }
 		if not slope then
 			self.runoff[side] = T.StartRunoff
@@ -425,8 +425,7 @@ function SplineGen._terrain(self: Gen, sec: Spline.Section)
 		for _, kn in slope do
 			local at = kn[1]
 			local w = if grove[side] then between(T.GroveRunoff) else (if side < 0 then kn[2] else kn[3])
-			local apron = (if side < 0 then kn[5] else kn[6]) > 0
-			local most = (if apron then Config.Spline.Ground.ApronRate else 0.25) * (at - prevAt)
+			local most = 0.25 * (at - prevAt)
 			w = math.clamp(w, prev - most, prev + most)
 			table.insert(out, at)
 			table.insert(out, w)

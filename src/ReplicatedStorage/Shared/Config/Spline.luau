@@ -546,12 +546,11 @@ local Spline = {
 		RunoffUphill = 1.8,
 		-- THE APRON: on the OUTSIDE of a tight hairpin a real one has a deep apron of grass or
 		-- gravel, room to swing wide. On the outside of a bend tighter than `ApronRadius` the
-		-- grass is at least `Apron` studs (shallow ground) to `ApronSteep` (steep), reached at
-		-- `ApronRate` studs a stud. Within the no-crossing gap: one side may take up to
-		-- `RunoffMax + ClearanceGap` (60), as a grove does
+		-- grass is at least `Apron` studs (shallow ground to steep), opening at the grass's own
+		-- quarter of a stud a stud, so its edge never swings at the car faster. Within the
+		-- no-crossing gap: one side may take up to `RunoffMax + ClearanceGap` (60), as a grove does
 		ApronRadius = 120, -- studs
 		Apron = { 54, 34 }, -- studs: shallow, steep
-		ApronRate = 0.4, -- studs of width per stud, faster than the slope's own 0.25
 		BlendAngles = { 30, 65 }, -- degrees: shallow, steep
 		BlendMins = { 20, 6 }, -- studs: shallow, steep
 		BlendFoot = 1.5, -- studs past the runoff's edge, flat, before the cut or fill begins

@@ -174,7 +174,9 @@ end
 --     inside can be the drop). Past its end the rail runs on only `HairpinRunOut`, not
 --     `RunOut` (T-334): the user, 2026-11-19, the rail should end where the bend straightens,
 --     not carry on into the next turn. A bend tighter than that anywhere is a tight one all
---     the way round, across a section's end too;
+--     the way round, across a section's end too; one running on past the section's end over
+--     ground already falling (`FallDrop`) there is railed too (DR-8), since its drop may only
+--     reach `HairpinDrop` in the next section, too late to rail back;
 --   * anywhere else, a cliff (`CliffDrop`) is railed, with the same lead-in and run-out.
 -- What runs past the section's end carries on into the next one (`out*`, and a railed bend
 -- still turning there, `bend*`), and joins on: `Spline.append` makes it one run. Pieces
@@ -215,7 +217,11 @@ function RoadDressing._barrierPieces(self: Dresser, sec: Spline.Section, drops: 
 				end
 				local carried = i == 1 and bendIn == dir
 				tight = tight or (carried and tightIn)
-				if carried or (side == dir and most >= B.CornerDrop) or (tight and most >= B.HairpinDrop) then
+				-- A TIGHT BEND RUNNING ON PAST THE SECTION'S END over ground already falling there
+				-- (DR-8): its drop may only reach `HairpinDrop` in the next section, which cannot
+				-- rail back into this one, so it is railed now and carried on (`bendOut`)
+				local tail = tight and j == n and drop[n] >= B.FallDrop
+				if carried or (side == dir and most >= B.CornerDrop) or (tight and most >= B.HairpinDrop) or tail then
 					table.insert(windows, { us[i] - B.LeadIn, us[j] + (if tight then B.HairpinRunOut else B.RunOut) })
 					if j == n then
 						bendOut, tightOut = dir, tight
