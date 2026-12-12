@@ -323,6 +323,27 @@ local Camera = {
 	HillPitchRate = 3, -- per second. OURS (T-156). How fast the tip follows the grade: a 333
 	-- ms time constant, on top of the model's own smoothing of the normal,
 	-- so a crest rolls the view over rather than flicking it
+	-- THE ROAD LIFT (DR-14): "auto adjust camera height to maintain a certain elevation above
+	-- the road", for the moment the user picked: going over a hilltop, the road past the top
+	-- drops out of sight. The spline road's profile is read from the camera to the road ahead,
+	-- and where a top stands in the way the rendered camera is raised straight up until it
+	-- looks down the far side, still looking at the same point. Like the hill pitch it is applied
+	-- downstream of the stepped targets. `RoadLiftShare` AT 0 IS EXACTLY THE CAMERA BEFORE
+	-- IT, and so is any road with no top ahead -- climbs, flat and straight descents -- and no
+	-- road at all.
+	RoadLiftAhead = 120, -- studs past the car the road is read to. OURS (DR-14)
+	RoadLiftSample = 8, -- studs between the heights read along it. OURS (DR-14)
+	RoadLiftFree = 1, -- studs of a top in the eye's way ignored, so the road's small
+	-- undulations do nothing. OURS (DR-14)
+	RoadLiftShare = 1, -- studs the camera rises by per stud a top stands in the eye's way
+	-- (above the road under the car, carried back to the eye). OURS (DR-14)
+	RoadLiftMax = 14, -- studs. OURS (DR-14). The most the camera is raised by
+	RoadLiftRiseRate = 2, -- per second. OURS (DR-14). How fast it climbs: a 500 ms time
+	-- constant. Measured against 3, it shows the far side all but as well (93 pixels of the
+	-- 60 studs past the top, 40 studs short of it, against 95) and moves the eye at most 0.26
+	-- studs a frame rather than 0.38
+	RoadLiftFallRate = 1, -- per second. OURS (DR-14). How fast it comes back down: slower
+	-- than the climb, so a rolling road settles the camera high rather than bobbing it
 	-- THE FRAMING (T-291): "I want the car to sit lower on the screen, closer to the bottom".
 	-- The rendered view is aimed UP by this many degrees, so the car sits lower in the frame.
 	-- It turns the RENDERED camera only, after the pan, zoom and hill pitch, so nothing the

@@ -112,6 +112,15 @@
 -- zero, neither runs: the camera above, bit for bit. "Offsets ignore the car's pitch"
 -- below still holds for the offsets themselves.
 --
+-- THE ROAD LIFT (DR-14) lets the eye see over a hilltop. It reads the spline road's own
+-- profile from the camera to `RoadLiftAhead` studs past the car, and where a top stands in
+-- the way of the road beyond it, the rendered camera is raised straight up by as much as it
+-- takes to see over (`RoadLiftShare` of it, capped), still looking at the same look-at point,
+-- eased up at `RoadLiftRiseRate` and down slower at `RoadLiftFallRate`. A climb, the flat
+-- and a straight descent have no top in the way, so the lift is exactly zero there: the
+-- camera above, bit for bit. It runs after the hill pitch and before the pan and zoom, and
+-- nothing upstream reads it.
+--
 -- Every number is in Config.Camera; none is in here (T-071: they moved out of
 -- Config.Drift, name for name, because the camera is a look and not the model).
 
@@ -172,6 +181,9 @@ export type View = {
 	speed: number, -- horizontal, studs/s
 	up: Vector3?, -- the car's smoothed ground normal (`state.up`), for the hill pitch (T-156).
 	-- nil is flat ground, which is what every made-up car in the probes and tests is
+	road: any?, -- the spline road the car is on (`Road/Spline`), for the road lift (DR-14). nil
+	-- is no road to read -- the garage, the playground, every made-up car -- and no lift
+	along: number?, -- where the car is along that road, in studs
 }
 
 -- ---------------------------------------------------------------- the maths
@@ -219,6 +231,8 @@ local function lerpView(a: View, b: View, t: number): View
 		slip = lerpAngle(a.slip, b.slip, t),
 		speed = a.speed + (b.speed - a.speed) * t,
 		up = if a.up and b.up then a.up:Lerp(b.up, t) else b.up,
+		road = b.road,
+		along = if a.along and b.along and a.road == b.road then a.along + (b.along - a.along) * t else b.along,
 	}
 end
 
@@ -279,6 +293,10 @@ function CarCameraController.newRig(view: View?)
 		-- the road's grade, + is nose up. The same rule again: the RENDERED camera only.
 		hillPitch = 0,
 		hillGrade = 0, -- radians, the grade it was last measured against, for the debug state
+		-- The road lift (DR-14): studs the camera is raised by to see over a hilltop, and the
+		-- shortfall it was last measured against. The RENDERED camera only, like the rest.
+		lift = 0,
+		liftRise = 0,
 		-- The framing (T-291): radians the rendered view was last aimed up by, after the
 		-- guard. The RENDERED camera only, like the rest of this block.
 		aim = 0,
@@ -313,6 +331,7 @@ function CarCameraController._seed(rig, view: View)
 	rig.panHeld, rig.panIdle = false, 0
 	rig.roll = 0
 	rig.hillPitch, rig.hillGrade = 0, 0
+	rig.lift, rig.liftRise = 0, 0
 	rig.shakeRot, rig.shakePos, rig.shakeTimer = Vector3.zero, Vector3.zero, 0
 	rig.shakeRng = Random.new(SHAKE_SEED)
 	-- The zoom is the player's and lasts the session (T-152): kept, and arrived at, so a
@@ -517,6 +536,126 @@ local function applyHill(rig, carPos: Vector3, flat: Vector3)
 	local turn = CFrame.fromAxisAngle(axis.Unit, rig.hillPitch)
 	rig.position = carPos + turn * (rig.position - carPos)
 	rig.lookPoint = carPos + turn * (rig.lookPoint - carPos)
+end
+
+-- ---------------------------------------------------------------- the road lift (DR-14)
+--
+-- "auto adjust camera height to maintain a certain elevation above the road", and then, the
+-- first build sent back: "the main reason i added it was for situations that occur mostly
+-- while going downhill ... the uphill cam i had no issues with". The moment, in the user's
+-- own pick: GOING OVER A HILLTOP, THE ROAD PAST THE TOP DROPS OUT OF SIGHT.
+--
+-- Measured first: on a straight climb, on the flat and down a straight descent, the road
+-- itself never hides the road ahead and it never leaves the frame. Over a hilltop it does:
+-- the eye sits a fixed 20 studs above the car, and as the car climbs toward the top the top
+-- is higher than the car, so the line from the eye over it falls too shallow to see the road
+-- dropping away beyond. Only a higher eye sees over a top (T-291's finding); aiming the view
+-- cannot.
+--
+-- Measured: on the generator's sharpest crest (8 degrees up into 8 down) the road past the
+-- top is never strictly hidden until it is 90 studs past it, but from 87 studs short of the
+-- top those 90 studs are a sliver: about 0.4 degrees of screen, six pixels of a 1080-line
+-- picture. It is not hidden, it is skimmed. Seeing it means the eye looking DOWN the far side,
+-- as it looks down a flat road, and that takes height.
+--
+-- So "a certain elevation above the road", made exact. Take every point of the road out to
+-- `RoadLiftAhead` studs past the car and every bit of road between the eye and it, and carry
+-- the line through the two back to where the eye stands. On road that is one plane -- a
+-- straight climb, the flat, a straight descent -- every such line IS the road under the car,
+-- carried back, and the eye already sits its own approved height above it. Over a top the
+-- line from the road beyond through the top rises back steeply, ABOVE the road under the car:
+-- how far above is how much the top is in the way, and that is what the camera is raised by.
+-- Less `RoadLiftFree`, times `RoadLiftShare`, capped at `RoadLiftMax`. So a climb, the flat,
+-- a dip and a straight descent ask for nothing and the camera there is the approved one bit
+-- for bit; only a top ahead of the car -- a crest, or a descent tipping over into a steeper
+-- one -- asks for height. The road's own profile
+-- along its length, off the curve (`Road/Spline`): never a ray and never the car's own
+-- height, so the springs and a jump cannot move it, and every machine gets the same answer.
+-- It rises at `RoadLiftRiseRate` and comes back down slower at `RoadLiftFallRate`, so it is
+-- up before the top and does not bob.
+--
+-- The answer is continuous as the car moves (the road is read on a grid that slides with the
+-- car, and the most of continuous things is continuous), and eased on top.
+--
+-- THE LIFT IS STRAIGHT UP: the camera keeps its place behind the car and only climbs,
+-- still looking at the same look point. A swing up about the car at the same radius was
+-- built first and measured worse on both counts that matter: for the same height it pitched
+-- the view further down (at 14 studs of lift, 39.5 degrees against 33.3) and dropped the car
+-- further down the screen (8.5 degrees below the look axis against 6.3), because it brings
+-- the camera in over the car. Straight up never moves the camera further back than the zoom
+-- already lets it go, which is what GroundTiles and the vista read. It is applied to the
+-- RENDERED camera after the hill pitch and before the pan and zoom, and nothing above reads
+-- it. No top ahead, no road at all, or `RoadLiftShare` at 0: no lift, and the camera is bit
+-- for bit the one without this.
+
+-- How far a top ahead stands in the eye's way, in studs: the most that any line through two
+-- points of the road (out to `RoadLiftAhead` past the car), carried back to where the eye
+-- stands, rises above the road under the car carried back the same way. 0 on a plane, in a
+-- dip, or with no road. Worked in the road's own profile: distance along it against height.
+local function roadShortfall(view: View, eye: Vector3): number
+	local road, along = view.road, view.along
+	local ahead = Cam.RoadLiftAhead or 0
+	if not road or not along or ahead <= 0 then
+		return 0
+	end
+	-- Which way along the road "ahead" is: the car's travel against the road's heading, so a
+	-- car turned round on the road reads the road it is actually driving into.
+	local yaw = road:yawAt(along)
+	local travel = travelFlat(view)
+	local sign = if -math.sin(yaw) * travel.X - math.cos(yaw) * travel.Z >= 0 then 1 else -1
+	local fwd = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw)) * sign
+	-- Where the eye stands along the road: how far behind the car it is, measured along it.
+	local back = math.max((view.position - eye):Dot(fwd), 0)
+	local every = math.max(Cam.RoadLiftSample or 8, 1)
+	local first = road.firstSample * road.step
+	-- The road's height on a grid that slides with the car, from the car to `ahead` past it.
+	local n = math.floor(ahead / every)
+	local xs, hs = {}, {}
+	for j = 0, n do
+		local s = along + sign * j * every
+		if s < first or s > road.length then
+			break -- not laid yet, or let go behind the barrier: nothing there to see
+		end
+		table.insert(xs, j * every + back) -- distance from the eye, along the road
+		table.insert(hs, road:heightAt(s))
+	end
+	-- The road under the car, carried back to the eye along its own grade.
+	local plane = road:heightAt(along) - sign * road:gradeAt(along) * back
+	-- Both points AHEAD of the car: the road behind it is not what hides the road in front,
+	-- and in a dip it would count against the car's own plane road that is in fact below the
+	-- eye (measured: a -10 into +10 dip lifted the camera 5 studs while it did).
+	local most = 0
+	for t = 2, #xs do
+		local xT, hT = xs[t], hs[t]
+		for u = 1, t - 1 do
+			local xU, hU = xs[u], hs[u]
+			most = math.max(most, hU - (hT - hU) * xU / (xT - xU) - plane)
+		end
+	end
+	return most
+end
+
+local function stepLift(rig, dt: number, view: View)
+	local share = Cam.RoadLiftShare or 0
+	-- read against the camera as the layers above left it: the eye before any lift
+	local short = if share > 0 and view.road then roadShortfall(view, rig.position) else 0
+	rig.liftRise = short
+	local want = math.clamp((short - (Cam.RoadLiftFree or 0)) * share, 0, math.max(Cam.RoadLiftMax or 0, 0))
+	if want == 0 and rig.lift == 0 then
+		return -- no top ahead, no road, or zeroed: the camera is bit for bit the one without it
+	end
+	local rate = if want > rig.lift then Cam.RoadLiftRiseRate else Cam.RoadLiftFallRate
+	rig.lift += (want - rig.lift) * ease(dt, rate or 0)
+	if want == 0 and rig.lift < 1e-4 then
+		rig.lift = 0 -- land exactly, so past the top it stops for ever
+	end
+end
+
+local function applyLift(rig)
+	if rig.lift == 0 then
+		return
+	end
+	rig.position += Vector3.yAxis * rig.lift
 end
 
 -- -------------------------------------------------------- the roll and the shake (T-072)
@@ -746,6 +885,9 @@ function CarCameraController._advance(rig, view: View, dt: number, pan): CFrame
 	if rig.hillPitch ~= 0 then
 		applyHill(rig, view.position, viewFlat(rig, view))
 	end
+	-- The road lift (DR-14), after the hill pitch: the eye climbs to see over the road ahead.
+	stepLift(rig, dt, view)
+	applyLift(rig)
 
 	-- The player's own hand, LAST: downstream of every target, so the fixed-step feedback
 	-- above cannot see it and the camera is unchanged whenever nobody is panning.
@@ -804,13 +946,17 @@ function CarCameraController._advance(rig, view: View, dt: number, pan): CFrame
 	-- 0.1 limit. The hill pitch turns the camera and its look point together about the car,
 	-- so it does not change the angle; the lean drops the camera in a drift, which puts the
 	-- car a little HIGHER on screen than at rest, so rest is the cautious reading.
+	-- The road lift (DR-14) is the one exception that IS read: raising the camera puts the
+	-- car lower on screen, so rest is raised by the same eased lift. It is eased, like the
+	-- FOV and the zoom, so it hands the guard no frame-to-frame wobble.
 	-- And the aim is eased toward the cap (`CamAimRate`) rather than set, so a zoom notch
 	-- or a launch reframes rather than snaps.
 	local aimUp = Cam.CamAimUp or 0
 	if aimUp ~= 0 or rig.aim ~= 0 then
 		local want = math.rad(aimUp)
 		if want > 0 and Cam.CamFrameBottom then
-			local off = Cam.CamOffset * math.max(rig.zoom, Cam.PlayerZoomDollyStart)
+			local scale = math.max(rig.zoom, Cam.PlayerZoomDollyStart)
+			local off = Cam.CamOffset * scale + Vector3.yAxis * (rig.lift * scale)
 			local dist = off.Magnitude
 			if dist > EPS then
 				local below = math.atan2(off.Y, off.Z)
@@ -862,6 +1008,10 @@ local function viewFrom(state, rem: number): View?
 		speed = DriftModel.speed(state),
 		-- the GROUND's smoothed normal, not the body's own tilt on its springs (T-196)
 		up = state.groundUp or state.up,
+		-- the spline road and where the car last was along it, for the road lift (DR-14): nil
+		-- off the endless run, which is no lift
+		road = DriftController.spline,
+		along = DriftController.splineAlong,
 	}
 end
 
@@ -1092,6 +1242,10 @@ function CarCameraController:DebugState()
 		-- the view has been tipped to follow it (+ nose up).
 		hillGradeDeg = math.deg(rig.hillGrade or 0),
 		hillPitchDeg = math.deg(rig.hillPitch or 0),
+		-- The road lift (DR-14): how much higher the eye would need to be to see over the road
+		-- ahead (a hilltop), and how many studs the camera has been raised by.
+		liftShortStuds = rig.liftRise or 0,
+		liftStuds = rig.lift or 0,
 		-- The framing's aim (T-291): how far the view is turned up to put the car low.
 		aimUpDeg = math.deg(rig.aim or 0),
 		-- The rendered camera's own pitch, off the real CFrame: + looking up.
@@ -1361,6 +1515,306 @@ function CarCameraController:DebugShakeProbe(opts)
 		maxAimDeg = maxAimDeg, -- and how far off centre it ever got
 		maxAimPx = maxAimDeg * pxPerDeg,
 	}
+end
+
+-- What the camera sees of the road ahead (DR-14), measured on the LIVE spline road: a made-up
+-- car is driven down the middle of it from `from` to `to` at `speed`, through a throwaway rig
+-- and the real `_advance`, and every `every` studs it reports where the camera is and how
+-- far along the road the player can see. Run with `config = { RoadLiftShare = 0 }` it is the
+-- camera before the lift; `compare = true` runs both and also reports how far apart they
+-- ever were on frames where the lift was zero, which is the proof that road with no top
+-- ahead is untouched. No Workspace: the road is the curve's own maths, and the car a box.
+--
+-- `firstSeen` is the nearest the road's centre line (a stud above it) shows past the car's
+-- body, and `sightStuds` how far ahead it then stays in view without a break: not hidden by
+-- the road itself (a top), the car, or the edge of the frame. It reads the road's own
+-- surface only, never the mountain beside it, so it is a top's answer and not a bend's.
+-- `opts`: { from, to, speed, fps, every, sightMax, config, compare, profile, carSize }.
+function CarCameraController:DebugRoadProbe(opts)
+	opts = opts or {}
+	local road = DriftController.spline
+	-- `profile = { { len, gradeDeg }, ... }` lays a straight test road instead, each leg easing
+	-- its grade to `gradeDeg` over `len` studs: how a hilltop sharper than the live run's is
+	-- measured. The generator's sharpest is `Config.Spline.MaxGradeRate` (0.0015 a stud).
+	if opts.profile then
+		local Spline = require(ReplicatedStorage.Shared.Road.Spline)
+		road = Spline.new({ x = 0, y = 500, z = 0, yaw = 0 })
+		for _, leg in opts.profile do
+			local len = leg[1]
+			road:append({ len = len, k = { len, 0 }, g = { len, math.tan(math.rad(leg[2])) }, b = { len, 0 } })
+		end
+	end
+	if not road then
+		return { error = "no spline road" }
+	end
+	local C = Config.Drift
+	local speed = opts.speed or 110
+	local fps = math.max(opts.fps or 60, 1)
+	local dt = 1 / fps
+	local first = road.firstSample * road.step
+	local from = math.max(opts.from or first, first)
+	local to = math.min(opts.to or from + 600, road.length - 1)
+	local every = math.max(opts.every or 20, 1)
+	local sightMax = opts.sightMax or 400
+
+	local function viewAt(s: number): View
+		local x, y, z = road:surfaceXYZ(s, 0)
+		local yaw = road:yawAt(s)
+		local fwd = DriftModel.axes(yaw)
+		return {
+			position = Vector3.new(x, y + C.RideHeight, z),
+			yaw = yaw,
+			velocity = fwd * speed + Vector3.yAxis * (road:gradeAt(s) * speed),
+			slip = 0,
+			speed = speed,
+			up = road:normalAt(s, 0),
+			road = road,
+			along = s,
+		}
+	end
+
+	-- The ground under a point, off the curve: the road, its runoff, and level past that.
+	local function groundAt(p: Vector3, hint: number): (number?, number?)
+		local s, d = road:projectFrom(p.X, p.Z, hint)
+		if not s or not d then
+			return nil, nil
+		end
+		return road:terrainY(s, d), s
+	end
+
+	-- Whether the road's own surface stands between the eye and `p` (at `s` along the road).
+	local function hidden(eye: Vector3, p: Vector3, camS: number, s: number): boolean
+		for k = 1, 15 do
+			local t = k / 16
+			local q = eye:Lerp(p, t)
+			local gy = groundAt(q, camS + (s - camS) * t)
+			if gy and q.Y < gy then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- The car as a box on the road at `view`, and the screen rectangle it covers: the road
+	-- behind that rectangle is hidden by the car (sizes from the live car, else an AE86's).
+	local carSize = opts.carSize
+	if not carSize then
+		local car = DriftController.car
+		carSize = if car and car:IsA("Model") then (select(2, car:GetBoundingBox())) else Vector3.new(6.8, 4.4, 14)
+	end
+	local function toScreen(cf: CFrame, tanHalf: number, p: Vector3): (number?, number?)
+		local lp = cf:PointToObjectSpace(p)
+		if -lp.Z <= EPS then
+			return nil, nil
+		end
+		-- x as a share of the width (16:9), y of the height, both from the top left
+		return 0.5 + 0.5 * (lp.X / -lp.Z) / (tanHalf * 16 / 9), 0.5 - 0.5 * (lp.Y / -lp.Z) / tanHalf
+	end
+	local function carRect(cf: CFrame, tanHalf: number, view: View)
+		local body = CFrame.new(view.position)
+			* CFrame.Angles(0, view.yaw, 0)
+			* CFrame.Angles(math.atan(road:gradeAt(view.along or 0)), 0, 0)
+		local h = carSize * 0.5
+		local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, c in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1) } do
+			local x, y = toScreen(cf, tanHalf, body * (h * c))
+			if x and y then
+				x0, x1, y0, y1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y)
+			end
+		end
+		return { x0 = x0, x1 = x1, y0 = y0, y1 = y1 }
+	end
+
+	-- What becomes of the road's centre line `x` studs ahead of the car (`lift` studs above
+	-- it): a screen height, or why it cannot be seen -- "car" (behind the car), "road"
+	-- (behind the road itself: a top), "frame" (off the screen), "unlaid".
+	local function look(cf: CFrame, tanHalf: number, rect, s0: number, x: number, lift: number): (any, number?)
+		local s = s0 + x
+		if s > road.length then
+			return "unlaid"
+		end
+		local px, py, pz = road:surfaceXYZ(s, 0)
+		local p = Vector3.new(px, py + lift, pz)
+		local sx, sy = toScreen(cf, tanHalf, p)
+		if not sx or not sy or sy < 0 or sy > 1 or sx < 0 or sx > 1 then
+			return "frame"
+		end
+		local eye = cf.Position
+		local camS = road:projectFrom(eye.X, eye.Z, s0 - 40) or (s0 - 40)
+		if hidden(eye, p, camS, s) then
+			return "road"
+		end
+		if sx >= rect.x0 and sx <= rect.x1 and sy >= rect.y0 and sy <= rect.y1 then
+			return "car", sy
+		end
+		return math.floor(sy * 1000 + 0.5) / 1000
+	end
+
+	-- How far ahead of the car the road (a stud above it) first shows past the car, and how
+	-- far from there it stays in sight without a break, and what ends it.
+	local function sight(cf: CFrame, fov: number, s0: number, rect): (number?, number, string)
+		local tanHalf = math.tan(math.rad(fov) * 0.5)
+		local firstSeen = nil
+		local x = 4
+		while x <= sightMax do
+			local got = look(cf, tanHalf, rect, s0, x, 1)
+			if type(got) == "number" then
+				firstSeen = firstSeen or x
+			elseif firstSeen or got ~= "car" then
+				return firstSeen, x - 4, got
+			end
+			x += 4
+		end
+		return firstSeen, sightMax, "max"
+	end
+
+	local function roadOnScreen(cf: CFrame, fov: number, s0: number, x: number, rect): any
+		local got = look(cf, math.tan(math.rad(fov) * 0.5), rect, s0, x, 0.5)
+		return got
+	end
+
+	-- The next top within 200 studs ahead (a high point with lower road after it), and how
+	-- many pixels of a 1080-line screen the 60 studs of road past it take up: how well the far
+	-- side can be read, not just whether some sliver of it shows. nil with no top ahead.
+	local function pastTop(cf: CFrame, fov: number, s0: number, rect): (number?, any)
+		local best, bestX = -math.huge, nil
+		for x = 0, 200, 4 do
+			local s = s0 + x
+			if s > road.length then
+				break
+			end
+			local h = road:heightAt(s)
+			if h > best then
+				best, bestX = h, x
+			end
+		end
+		if not bestX or bestX >= 196 or road:heightAt(s0 + bestX + 60) > best - 0.5 then
+			return nil, nil
+		end
+		local tanHalf = math.tan(math.rad(fov) * 0.5)
+		local top = look(cf, tanHalf, rect, s0, bestX, 0.5)
+		local past = look(cf, tanHalf, rect, s0, bestX + 60, 0.5)
+		if type(top) ~= "number" then
+			return bestX, top
+		end
+		if type(past) ~= "number" then
+			return bestX, "past " .. tostring(past)
+		end
+		return bestX, math.floor((top - past) * 1080 + 0.5)
+	end
+
+	local function run(config, against)
+		local saved = applyConfig(config)
+		local out = {
+			samples = {},
+			minSight = math.huge,
+			maxLift = 0,
+			maxLiftStep = 0, -- studs a frame
+			maxLiftJerk = 0, -- studs a frame, a frame
+			maxEyeJerk = 0,
+			maxDiffNoLift = 0,
+			framesNoLift = 0,
+		}
+		local cfs = {}
+		local lastLift, lastLiftStep = 0, 0
+		local lastEyeY, lastEyeStep = nil, nil
+		local ok, err = pcall(function()
+			local s = from
+			local rig = CarCameraController.newRig(viewAt(s))
+			local nextSample = from
+			local frame = 0
+			while s <= to do
+				s += speed * dt
+				frame += 1
+				local view = viewAt(s)
+				local cf = CarCameraController._advance(rig, view, dt)
+				cfs[frame] = cf
+				out.maxLift = math.max(out.maxLift, rig.lift)
+				-- How the lift moves the eye frame to frame, and the change in that: the second
+				-- difference is what reads as a bob or a jolt (JitterTests' measure).
+				local liftStep = rig.lift - lastLift
+				out.maxLiftStep = math.max(out.maxLiftStep, math.abs(liftStep))
+				out.maxLiftJerk = math.max(out.maxLiftJerk, math.abs(liftStep - lastLiftStep))
+				lastLift, lastLiftStep = rig.lift, liftStep
+				-- ...and the same of the eye's whole height, which the road's own crests move too
+				local eyeY = cf.Position.Y
+				if lastEyeY then
+					local eyeStep = eyeY - lastEyeY
+					if lastEyeStep then
+						out.maxEyeJerk = math.max(out.maxEyeJerk, math.abs(eyeStep - lastEyeStep))
+					end
+					lastEyeStep = eyeStep
+				end
+				lastEyeY = eyeY
+				if against and against[frame] and rig.lift == 0 then
+					local o = against[frame]
+					-- the look vectors' difference, not an acos of their dot: a float unit
+					-- vector's dot with itself is not exactly 1, and acos turns that into
+					-- hundredths of a stud of difference that is not there
+					local diff = (cf.Position - o.Position).Magnitude + (cf.LookVector - o.LookVector).Magnitude * 46
+					if diff > out.maxDiffNoLift then
+						out.maxDiffNoLift, out.maxDiffNoLiftAt = diff, s
+					end
+					out.framesNoLift += 1
+				end
+				if s >= nextSample then
+					nextSample += every
+					local eye = cf.Position
+					local roadY = road:heightAt(s)
+					local under = groundAt(eye, s - 40)
+					local tanHalf = math.tan(math.rad(rig.fov) * 0.5)
+					local rect = carRect(cf, tanHalf, view)
+					local firstSeen, seen, by = sight(cf, rig.fov, s, rect)
+					local topAt, topPx = pastTop(cf, rig.fov, s, rect)
+					out.minSight = math.min(out.minSight, seen)
+					local lp = cf:PointToObjectSpace(view.position)
+					table.insert(out.samples, {
+						s = math.floor(s + 0.5),
+						gradeDeg = math.floor(math.deg(math.atan(road:gradeAt(s))) * 10 + 0.5) / 10,
+						shortfall = math.floor(rig.liftRise * 10 + 0.5) / 10,
+						lift = math.floor(rig.lift * 100 + 0.5) / 100,
+						aboveCarRoad = math.floor((eye.Y - roadY) * 10 + 0.5) / 10,
+						aboveRoadUnder = if under then math.floor((eye.Y - under) * 10 + 0.5) / 10 else nil,
+						firstSeen = firstSeen, -- the nearest road showing past the car's roof
+						sightStuds = seen, -- how far ahead the road stays in sight from there
+						sightEnd = by, -- and what ends it: "road" is a top, "car" the car
+						carTopY = math.floor(rect.y0 * 1000 + 0.5) / 1000,
+						-- the next top ahead, and the pixels the 60 studs past it take
+						topAhead = topAt,
+						pastTopPx = topPx,
+						pitchDeg = math.floor(math.deg(math.asin(math.clamp(cf.LookVector.Y, -1, 1))) * 10 + 0.5) / 10,
+						-- the car's middle as a share of screen height from the top
+						carScreenY = math.floor((0.5 - 0.5 * (lp.Y / math.max(-lp.Z, EPS)) / tanHalf) * 1000 + 0.5) / 1000,
+						-- the camera's height above the road's surface at the car, square to it:
+						-- how high it sits over the slope it is looking down
+						clearNormal = math.floor((eye - road:surface(s, 0)):Dot(road:normalAt(s, 0)) * 10 + 0.5) / 10,
+						-- where the road's centre line sits on screen this far ahead of the car
+						-- (string keys: a bridge drops a table's sparse number keys)
+						roadAt = {
+							at15 = roadOnScreen(cf, rig.fov, s, 15, rect),
+							at30 = roadOnScreen(cf, rig.fov, s, 30, rect),
+							at60 = roadOnScreen(cf, rig.fov, s, 60, rect),
+							at100 = roadOnScreen(cf, rig.fov, s, 100, rect),
+							at200 = roadOnScreen(cf, rig.fov, s, 200, rect),
+							at300 = roadOnScreen(cf, rig.fov, s, 300, rect),
+						},
+					})
+				end
+			end
+		end)
+		restoreConfig(saved)
+		if not ok then
+			return { error = tostring(err) }, cfs
+		end
+		return out, cfs
+	end
+
+	if opts.compare then
+		local before, cfs = run({ RoadLiftShare = 0 })
+		local after = run(opts.config, cfs)
+		return { before = before, after = after }
+	end
+	return (run(opts.config))
 end
 
 -- Drag the pan by a measured number of pixels against a car held at a fixed slip, let go,
