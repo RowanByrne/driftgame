@@ -747,8 +747,8 @@ end
 --           drop, T-181), a carved apex (the rock to the tarmac's edge, T-182), or the
 --           mountain steep across the section (`WidthSteep`, `steepness`, read by `_terrain`)
 --   NORMAL  anything else; a tight hairpin (`TightHairpin.build`: its shape, its legs side by
---           side, is laid for the normal width); and a round hairpin (`WidthHairpin` radius or
---           less, turning `WidthHairpinTurn` degrees or more), whose extra room is its FAN on
+--           side, is laid for the normal width); and any bend tighter than `WidthHairpin`
+--           (a hairpin), whose extra room is its FAN on
 --           the inside instead (DR-15, `_fan`), the lanes normal through it
 -- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
 -- stretch never flickers; a new narrow or wide aim takes over at once.
@@ -777,7 +777,9 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 		end
 	end
 	local cliffside = (self.steepness[sec] or 0) >= R.WidthSteep
-	local hairpin = sec.tag ~= "Start" and not sec.th and radius <= R.WidthHairpin and turn >= R.WidthHairpinTurn
+	-- (any bend tighter than `WidthHairpin`, the user, 2026-12-12: "any hairpins that are tighter
+	-- than a certain radius"; a hairpin split over two sections is tight in both)
+	local hairpin = sec.tag ~= "Start" and not sec.th and radius <= R.WidthHairpin
 	local want: number? = nil
 	if sec.tag == "Start" then
 		want = R.Width
@@ -811,25 +813,43 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 	else
 		sec.wd = { len, w0 + (if aim > w0 then 1 else -1) * R.WidthRate * len }
 	end
-	if hairpin and varies then
-		self:_fan(sec, radius)
+	if varies then
+		self:_fan(sec, if hairpin then radius else nil)
 	end
 end
 
--- A ROUND HAIRPIN'S FAN (DR-15, the user's photos of real ones): its tarmac fans out on the
--- INSIDE of the turn, past the lanes' edge, `FanDepth` studs round the held arc (no deeper
--- than leaves `FanInsideMin` to the bend's centre past the lanes' half), easing in from
--- where the bend tightens past half its hold and out to where it eases back below it, at
--- about `FanRate` studs a stud. Written as `fn`, signed for the inside: + right, - left; it
--- is nothing at both of the section's ends, so it never carries into the next.
-function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number)
+-- A HAIRPIN'S FAN (DR-15, the user's photos of real ones): on any bend tighter than
+-- `WidthHairpin` its tarmac fans out on the INSIDE of the turn, past the lanes' edge,
+-- `FanDepth` studs round the held arc (no deeper than leaves `FanInsideMin` to the bend's
+-- centre past the lanes' half, nor than keeps its edge standable), easing in from where the
+-- bend tightens past half its hold and out to where it eases back below it, at about
+-- `FanRate` studs a stud. Written as `fn`, signed for the inside: + right, - left. It starts
+-- from the fan the road has reached, so a hairpin split over two sections carries its fan on
+-- across the join (tight from the section's start, the same way round) and one still tight
+-- at the section's end holds it there; any fan left over eases out (`radius` nil: not a
+-- hairpin, or one the other way first eases to nothing).
+function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	local R = Config.Road
 	local len = sec.len
-	local _, _, _, k0 = self.spline:tip()
+	local f0 = self.spline:fanAt(self.spline.length)
+	-- easing out what is left, no faster than `FanRate`
+	local function easeOut()
+		if math.abs(f0) > 0.01 then
+			sec.fn = { math.clamp(math.abs(f0) / R.FanRate, 1, len - 1), 0, len, 0 }
+		end
+	end
+	if not radius then
+		easeOut()
+		return
+	end
+	local _, _, _, k0, g0, b0 = self.spline:tip()
 	local kHeld = 1 / radius
 	-- the stretch tighter than half the hold: from the first knot reaching it to the last
 	local a, b, dir = nil :: number?, 0, 0
 	local kPrev, sPrev = k0, 0
+	if math.abs(k0) >= kHeld * 0.5 then
+		a, dir = 0, if k0 > 0 then 1 else -1
+	end
 	for j = 1, #sec.k, 2 do
 		local sj, kj = sec.k[j], sec.k[j + 1]
 		if math.abs(kj) >= kHeld * 0.5 then
@@ -847,22 +867,54 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number)
 		kPrev, sPrev = kj, sj
 	end
 	if not a or b - a < 1 then
+		easeOut()
 		return
 	end
 	-- the inside: a left turn (k > 0) has its inside on the left
 	local inside = -dir
-	-- where it eases in and out, for a fan `depth` deep: each no longer than a third of the
-	-- room, the fan's deepest in between
-	local function shape(depth: number): (number, number, number, number)
+	local carried = a <= 1 and f0 * inside > 0 -- the same hairpin, on from the last section
+	local runsOn = b >= len - 1 -- still tight at the section's end
+	-- the knots for a fan `depth` deep, from `f0`: in order, the last at `len`
+	local function knotsFor(depth: number): { number }
+		local f = inside * depth
 		local half = math.min(depth / R.FanRate * 0.5, (b - a) / 3)
-		local u1 = math.min(a + half, len - 3)
-		return math.max(a - half, 1), u1, math.max(b - half, u1 + 1), math.min(b + half, len - 1)
+		local ks: { number } = {}
+		local function add(u: number, v: number)
+			local last = if #ks > 0 then ks[#ks - 1] else 0
+			u = math.clamp(u, last + 0.5, len)
+			if u <= len - 0.5 or #ks == 0 then
+				table.insert(ks, u)
+				table.insert(ks, v)
+			end
+		end
+		if carried then
+			add(math.max(math.abs(f - f0) / R.FanRate, 1), f)
+		else
+			if math.abs(f0) > 0.01 then
+				-- (a fan the other way, or one left over: gone before this one starts)
+				add(math.max(math.abs(f0) / R.FanRate, 1), 0)
+			end
+			add(a - half, 0)
+			add(a + half, f)
+		end
+		if not runsOn then
+			add(b - half, f)
+			add(b + half, 0)
+		end
+		-- the last knot at the section's end, holding what it reached
+		local v = if #ks > 0 then ks[#ks] else f0
+		if #ks > 0 and ks[#ks - 1] >= len - 0.5 then
+			ks[#ks - 1] = len
+		else
+			table.insert(ks, len)
+			table.insert(ks, if runsOn then f else v)
+		end
+		return ks
 	end
 	-- NO STEEPER AT ITS EDGE THAN THE CAR CAN STAND ON (`MaxSurfaceTilt`, less `FanTiltMargin`):
 	-- the inside of a turn on a grade climbs as much over a shorter way round, so the nearer
 	-- the fan's edge comes to the bend's centre the steeper it leans (`Spline.normalAt`'s
 	-- along-slope, read off the section's own knots, straight between them)
-	local _, _, _, _, g0, b0 = self.spline:tip()
 	local function along(v0: number, knots: { number }, u: number): (number, number)
 		local s, v = 0, v0
 		for j = 1, #knots, 2 do
@@ -878,35 +930,34 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number)
 	end
 	local lanes = self.spline:laneWidthAt(self.spline.length) * 0.5
 	local most = math.tan(math.rad(R.MaxSurfaceTilt - R.FanTiltMargin))
-	local function standable(depth: number): boolean
-		local u0, u1, u2, u3 = shape(depth)
-		for u = u0, u3, 2 do
-			local f = if u < u1 then depth * (u - u0) / (u1 - u0) elseif u <= u2 then depth else depth * (u3 - u) / (u3 - u2)
-			local d = inside * (lanes + f)
-			local k = along(k0, sec.k, u)
-			local g = along(g0, sec.g, u)
-			local bank, bSlope = along(b0, sec.b, u)
-			local tb, cb = math.tan(bank), math.cos(bank)
-			local slope = (g + d * bSlope / (cb * cb)) / math.max(0.05, 1 + k * d)
-			if slope * slope + tb * tb > most * most then
-				return false
+	local function standable(ks: { number }): boolean
+		for u = 0, len, 2 do
+			local fan = along(f0, ks, u)
+			if fan * inside > 0 then
+				local d = inside * (lanes + math.abs(fan))
+				local k = along(k0, sec.k, u)
+				local g = along(g0, sec.g, u)
+				local bank, bSlope = along(b0, sec.b, u)
+				local tb, cb = math.tan(bank), math.cos(bank)
+				local slope = (g + d * bSlope / (cb * cb)) / math.max(0.05, 1 + k * d)
+				if slope * slope + tb * tb > most * most then
+					return false
+				end
 			end
 		end
 		return true
 	end
 	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - R.FanInsideMin)
-	while depth >= R.FanPaintFrom and not standable(depth) do
+	local ks = knotsFor(math.max(depth, 0))
+	while depth >= R.FanPaintFrom and not standable(ks) do
 		depth -= 1
+		ks = knotsFor(depth)
 	end
 	if depth < R.FanPaintFrom then
+		easeOut()
 		return
 	end
-	local u0, u1, u2, u3 = shape(depth)
-	if not (u0 < u1 and u1 < u2 and u2 < u3 and u3 < len) then
-		return
-	end
-	local f = inside * depth
-	sec.fn = { u0, 0, u1, f, u2, f, u3, 0, len, 0 }
+	sec.fn = ks
 end
 
 -- A client's copy: the same road from the same sections, with no choosing.
