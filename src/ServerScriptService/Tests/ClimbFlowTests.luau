@@ -238,6 +238,22 @@ end
 -- real model, on the live road's maths) to `opts.to`. Returns the drive's numbers: steps off
 -- the tarmac, airborne, touching a wall, speeds, how much of it sideways.
 function Tests.drive(_, opts)
+	-- (`opts.flow` false: the same seed's road with the switch off, today's, to compare; the switch
+	-- is read as each leg is planned, so it stays set for the whole drive)
+	local R = Config.Range
+	local was = R.ClimbFlow
+	if opts.flow ~= nil then
+		R.ClimbFlow = opts.flow
+	end
+	local ok, res = pcall(Tests._drive, opts)
+	R.ClimbFlow = was
+	if not ok then
+		error(res, 0)
+	end
+	return res
+end
+
+function Tests._drive(opts)
 	local RoadService = require(ServerScriptService.Services.RoadService)
 	local CarService = require(ServerScriptService.Services.CarService)
 	local RunTests = require(ServerScriptService.Tests.RunTests)
@@ -268,6 +284,7 @@ function Tests.drive(_, opts)
 	local r = RunTests:drive({ player = player, pieces = n1, startCFrame = pose, startSpeed = opts.speed or 50 })
 	return {
 		seed = opts.seed,
+		flow = Config.Range.ClimbFlow,
 		from = opts.from,
 		to = opts.to,
 		pieces = { n0, n1, r.reached },
