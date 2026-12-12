@@ -552,15 +552,21 @@ end
 -- dropping away beyond. Only a higher eye sees over a top (T-291's finding); aiming the view
 -- cannot.
 --
--- So this asks the road one question: how much higher would the eye have to be to see every
--- point of the road out to `RoadLiftAhead` studs past the car (`RoadLiftClear` studs above
--- the surface, so a car on it would show), over every bit of road between the eye and that
--- point? The road's own profile along its length, off the curve (`Road/Spline`): never a ray
--- and never the car's own height, so the springs and a jump cannot move it, and every machine
--- gets the same answer. A straight or sagging road can always be seen over from above it,
--- climb, flat or descent alike, so there the answer is nothing and the camera is the approved
--- one bit for bit. Only a top -- a crest, or a descent tipping over into a steeper one --
--- asks for any height. Less `RoadLiftFree`, times `RoadLiftShare`, capped at `RoadLiftMax`,
+-- Measured: on the generator's sharpest crest (8 degrees up into 8 down) the road past the
+-- top is never strictly hidden until it is 90 studs past it, but from 87 studs short of the
+-- top those 90 studs are a sliver: about 0.4 degrees of screen, six pixels of a 1080-line
+-- picture. It is not hidden, it is skimmed. Seeing it means the eye looking DOWN the far side,
+-- as it looks down a flat road, and that takes height.
+--
+-- So "a certain elevation above the road", made exact: for every point of the road out to
+-- `RoadLiftAhead` studs past the car, and every bit of road between the eye and it, the line
+-- through the two carried back to the eye -- the eye wants to be `RoadLiftKeep` studs above
+-- every such line. On a straight climb, the flat or a straight descent each line is the road
+-- itself and the eye already sits 16 to 27 studs above it, so the answer is nothing and the
+-- camera is the approved one bit for bit. Only a top -- a crest, or a descent tipping over
+-- into a steeper one -- asks for height. The road's own profile along its length, off the
+-- curve (`Road/Spline`): never a ray and never the car's own height, so the springs and a
+-- jump cannot move it, and every machine gets the same answer. Less `RoadLiftFree`, times `RoadLiftShare`, capped at `RoadLiftMax`,
 -- that is how many studs the camera is raised. It rises at `RoadLiftRiseRate` and comes back
 -- down slower at `RoadLiftFallRate`, so it is up before the top and does not bob.
 --
@@ -578,9 +584,9 @@ end
 -- it. No top ahead, no road at all, or `RoadLiftShare` at 0: no lift, and the camera is bit
 -- for bit the one without this.
 
--- How many studs higher the eye at `eye` would have to be to see the road out to
--- `RoadLiftAhead` past the car over the road in between; 0 when it already can, or with no
--- road. Worked in the road's own profile: distance along it against height.
+-- How many studs higher the eye at `eye` would have to be to stand `RoadLiftKeep` above every
+-- line through two points of the road out to `RoadLiftAhead` past the car; 0 when it already
+-- does, or with no road. Worked in the road's own profile: distance along it against height.
 local function roadShortfall(view: View, eye: Vector3): number
 	local road, along = view.road, view.along
 	local ahead = Cam.RoadLiftAhead or 0
@@ -596,7 +602,7 @@ local function roadShortfall(view: View, eye: Vector3): number
 	-- Where the eye stands along the road: how far behind the car it is, measured along it.
 	local back = math.max((view.position - eye):Dot(fwd), 0)
 	local every = math.max(Cam.RoadLiftSample or 8, 1)
-	local clear = Cam.RoadLiftClear or 0
+	local keep = Cam.RoadLiftKeep or 0
 	local first = road.firstSample * road.step
 	-- The road's height on a grid that slides with the car: from the eye to `ahead` past it.
 	local behind = math.floor(back / every)
@@ -613,19 +619,20 @@ local function roadShortfall(view: View, eye: Vector3): number
 			table.insert(hs, road:heightAt(s))
 		end
 	end
-	-- The highest the eye would need to be for each point, over each bit of road before it:
-	-- the line from the eye to the point (`clear` above it) must pass over the road at `x`.
-	--   eye * (1 - a) + target * a >= road    where a = x / xTarget
+	-- For each point ahead and each bit of road before it, the line through the two, carried
+	-- back to where the eye stands: the eye wants to be `keep` above every such line. On road
+	-- that is a plane -- a straight climb, the flat, a straight descent -- every line IS the
+	-- road, and the eye already sits its own height above it. Over a top the line from the
+	-- road beyond through the top rises steeply back toward the eye, and that is the height
+	-- it takes to look down the far side rather than skim it.
 	local most = -math.huge
 	for t = 1, #xs do
 		local xT = xs[t]
 		if xT > back + EPS then -- only road ahead of the car is a target
-			local yT = hs[t] + clear
+			local hT = hs[t]
 			for u = 1, t - 1 do
-				local a = xs[u] / xT
-				if a > EPS and a < 1 - EPS then
-					most = math.max(most, (hs[u] - a * yT) / (1 - a))
-				end
+				local xU, hU = xs[u], hs[u]
+				most = math.max(most, hU - (hT - hU) * xU / (xT - xU) + keep)
 			end
 		end
 	end
@@ -1673,6 +1680,36 @@ function CarCameraController:DebugRoadProbe(opts)
 		return got
 	end
 
+	-- The next top within 200 studs ahead (a high point with lower road after it), and how
+	-- many pixels of a 1080-line screen the 60 studs of road past it take up: how well the far
+	-- side can be read, not just whether some sliver of it shows. nil with no top ahead.
+	local function pastTop(cf: CFrame, fov: number, s0: number, rect): (number?, any)
+		local best, bestX = -math.huge, nil
+		for x = 0, 200, 4 do
+			local s = s0 + x
+			if s > road.length then
+				break
+			end
+			local h = road:heightAt(s)
+			if h > best then
+				best, bestX = h, x
+			end
+		end
+		if not bestX or bestX >= 196 or road:heightAt(s0 + bestX + 60) > best - 0.5 then
+			return nil, nil
+		end
+		local tanHalf = math.tan(math.rad(fov) * 0.5)
+		local top = look(cf, tanHalf, rect, s0, bestX, 0.5)
+		local past = look(cf, tanHalf, rect, s0, bestX + 60, 0.5)
+		if type(top) ~= "number" then
+			return bestX, top
+		end
+		if type(past) ~= "number" then
+			return bestX, "past " .. tostring(past)
+		end
+		return bestX, math.floor((past - top) * 1080 + 0.5)
+	end
+
 	local function run(config, against)
 		local saved = applyConfig(config)
 		local out = {
@@ -1735,6 +1772,7 @@ function CarCameraController:DebugRoadProbe(opts)
 					local tanHalf = math.tan(math.rad(rig.fov) * 0.5)
 					local rect = carRect(cf, tanHalf, view)
 					local firstSeen, seen, by = sight(cf, rig.fov, s, rect)
+					local topAt, topPx = pastTop(cf, rig.fov, s, rect)
 					out.minSight = math.min(out.minSight, seen)
 					local lp = cf:PointToObjectSpace(view.position)
 					table.insert(out.samples, {
@@ -1748,6 +1786,9 @@ function CarCameraController:DebugRoadProbe(opts)
 						sightStuds = seen, -- how far ahead the road stays in sight from there
 						sightEnd = by, -- and what ends it: "road" is a top, "car" the car
 						carTopY = math.floor(rect.y0 * 1000 + 0.5) / 1000,
+						-- the next top ahead, and the pixels the 60 studs past it take
+						topAhead = topAt,
+						pastTopPx = topPx,
 						pitchDeg = math.floor(math.deg(math.asin(math.clamp(cf.LookVector.Y, -1, 1))) * 10 + 0.5) / 10,
 						-- the car's middle as a share of screen height from the top
 						carScreenY = math.floor((0.5 - 0.5 * (lp.Y / math.max(-lp.Z, EPS)) / tanHalf) * 1000 + 0.5) / 1000,

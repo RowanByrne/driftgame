@@ -327,14 +327,15 @@ local Camera = {
 	-- the road", for the moment the user picked: going over a hilltop, the road past the top
 	-- drops out of sight. The spline road's profile is read from the camera to the road ahead,
 	-- and where a top stands in the way the rendered camera is raised straight up until it
-	-- sees over it, still looking at the same point. Like the hill pitch it is applied
+	-- looks down the far side, still looking at the same point. Like the hill pitch it is applied
 	-- downstream of the stepped targets. `RoadLiftShare` AT 0 IS EXACTLY THE CAMERA BEFORE
 	-- IT, and so is any road with no top ahead -- climbs, flat and straight descents -- and no
 	-- road at all.
-	RoadLiftAhead = 120, -- studs past the car the road should stay in sight to. OURS (DR-14)
+	RoadLiftAhead = 120, -- studs past the car the road is read to. OURS (DR-14)
 	RoadLiftSample = 8, -- studs between the heights read along it. OURS (DR-14)
-	RoadLiftClear = 1, -- studs above the road the eye should see, so a car on it would show.
-	-- OURS (DR-14)
+	RoadLiftKeep = 10, -- studs the eye wants to stand above every line through two points of
+	-- the road ahead. On a plane -- a straight climb, the flat, a straight descent -- it
+	-- already stands 16 to 27 above, so only a top asks for more. OURS (DR-14)
 	RoadLiftFree = 1, -- studs of shortfall ignored, so the road's small undulations do
 	-- nothing. OURS (DR-14)
 	RoadLiftShare = 1, -- share of the shortfall the camera rises by. OURS (DR-14)
