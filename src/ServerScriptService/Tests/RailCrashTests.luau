@@ -88,7 +88,6 @@ local function setup(folder: Instance?)
 		SplineWorld = require(from.SplineWorld),
 		D = Config.Drift,
 		T = Config.Spline.Terrain,
-		half = Config.Road.Width * 0.5,
 	}
 	local D = env.D
 	env.rateK = D.MaxSteeringSpeed * D.SteeringSensitivity * (if D.InvertSteering then 1 else -1)
@@ -124,22 +123,24 @@ end
 -- it (within the run), and the deepest either end of the run is inside the car's box. Studs;
 -- negative is clear.
 local function inRail(env, st, rail, sHint: number): (number, number)
-	local sp, half, railT = env.sp, env.half, env.T.KRailThickness
+	local sp, railT = env.sp, env.T.KRailThickness
 	local D = env.D
 	local side = rail.side
 	local bw, bl = D.BodyWidth * 0.5, D.BodyLength * 0.5
 	local fwd, right = env.Model.axes(st.yaw)
-	local _, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
-	local roadSide = not dc or dc * side < half + railT * 0.5
+	-- (the tarmac's edge, and so the rail's face, where each is read: the width varies, DR-8)
+	local sc, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
+	local roadSide = not dc or dc * side < sp:halfAt(sc or sHint) + railT * 0.5
 	-- a car whose wheels are over the rail's top is over it, not in it
 	local function below(s: number): boolean
-		return st.position.Y - D.RideHeight < sp:terrainY(s, side * half) + env.T.KRailHeight
+		return st.position.Y - D.RideHeight < sp:terrainY(s, side * sp:halfAt(s)) + env.T.KRailHeight
 	end
 	local worst = -math.huge
 	for _, p in env.outline do
 		local q = st.position + right * (bw * p[1]) + fwd * (bl * p[2])
 		local s, d = sp:projectFrom(q.X, q.Z, sHint)
 		if s and d and d * side > 0 and s >= rail.a and s <= rail.b and below(s) then
+			local half = sp:halfAt(s)
 			local depth = if roadSide then d * side - half else half + railT - d * side
 			-- a car far out past the rail (off the road somewhere else) is not in it
 			if roadSide or d * side < half + railT + 20 then
@@ -150,7 +151,7 @@ local function inRail(env, st, rail, sHint: number): (number, number)
 	local endIn = -math.huge
 	for _, sEnd in { rail.a, rail.b } do
 		for _, dd in (if below(sEnd) then { 0, railT * 0.5, railT } else {}) do
-			local x, _, z = sp:surfaceXYZ(sEnd, side * (half + dd))
+			local x, _, z = sp:surfaceXYZ(sEnd, side * (sp:halfAt(sEnd) + dd))
 			local rel = Vector3.new(x - st.position.X, 0, z - st.position.Z)
 			endIn = math.max(endIn, math.min(bw - math.abs(rel:Dot(right)), bl - math.abs(rel:Dot(fwd))))
 		end
@@ -165,12 +166,13 @@ end
 -- car stopped facing the rail going again.)
 local function driveOff(env, st, sHint: number, rail)
 	local sp = env.sp
-	local _, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
+	local sc, dc = sp:projectFrom(st.position.X, st.position.Z, sHint)
 	local across = 0
 	local railT = env.T.KRailThickness
-	if dc and dc * rail.side > env.half + railT * 0.5 then
+	local half = sp:halfAt(sc or sHint)
+	if dc and dc * rail.side > half + railT * 0.5 then
 		-- behind it: on along a line clear of it, not into its end
-		across = rail.side * math.max(dc * rail.side, env.half + railT + env.D.BodyWidth * 0.5 + 1)
+		across = rail.side * math.max(dc * rail.side, half + railT + env.D.BodyWidth * 0.5 + 1)
 	end
 	local sAim = math.min(sHint + 30, sp.length)
 	local cx, cz = sp:planAt(sAim)
@@ -210,7 +212,7 @@ local function drive(env, rail, s0: number, d0: number, velYaw: number, noseYaw:
 		-- THROUGH: the car's middle crossed the rail's line alongside the run, either way. Gone
 		-- round an end, or off the road where no rail stands, is not through it.
 		if s and dc and s >= rail.a and s <= rail.b then
-			local far = dc * side > env.half + env.T.KRailThickness * 0.5
+			local far = dc * side > sp:halfAt(s) + env.T.KRailThickness * 0.5
 			if r.far ~= nil and r.far ~= far then
 				r.through = true
 			end
@@ -272,7 +274,7 @@ end
 
 -- Every drive of a grid, with what each found. `rows` lists the ones in the rail or stuck.
 local function sweepGrid(env, grid, families: { [string]: boolean })
-	local half, D = env.half, env.D
+	local D = env.D
 	local bw = D.BodyWidth * 0.5
 	local out = { runs = 0, inRail = 0, stuck = 0, worst = -math.huge, endIn = -math.huge, lift = 0, rows = {}, hits = {} }
 	-- yields a few times a second of work, not once a drive: an unfocused Studio can resume a
@@ -315,7 +317,7 @@ local function sweepGrid(env, grid, families: { [string]: boolean })
 							local gap = 2 + v * math.sin(math.rad(theta)) * 0.25
 							local back = (gap + 1) / math.max(math.tan(math.rad(theta)), 0.05)
 							local s0 = math.max(rail.a + 2, sAt - back)
-							local r = drive(env, rail, s0, side * (half - bw - 1 - gap), velYaw, velYaw - side * math.rad(slip), v, rate, 2.5, true)
+							local r = drive(env, rail, s0, side * (env.sp:halfAt(sAt) - bw - 1 - gap), velYaw, velYaw - side * math.rad(slip), v, rate, 2.5, true)
 							r.label = string.format("hit rail %d, %d deg, %d studs/s, nose %+d, turning %+.1f", ri, theta, v, slip, rate)
 							table.insert(out.hits, { theta = theta, v = v, slip = slip, rate = rate, r = r })
 							record(r.label, r)
@@ -331,12 +333,12 @@ local function sweepGrid(env, grid, families: { [string]: boolean })
 						-- down the road into the run's start
 						local s0 = rail.a - 30
 						local yaw0 = env.sp:yawAt(s0) - side * math.rad(ang)
-						local r = drive(env, rail, s0, side * (half - bw + overlap), yaw0, yaw0, v, 0, 1.5, true)
+						local r = drive(env, rail, s0, side * (env.sp:halfAt(rail.a) - bw + overlap), yaw0, yaw0, v, 0, 1.5, true)
 						record(string.format("start of rail %d, %d studs/s, %s over its line, %d deg", ri, v, fmt(overlap, 1), ang), r)
 						-- back up the road into the run's end
 						local s1 = rail.b + 30
 						local yaw1 = env.sp:yawAt(s1) + math.pi + side * math.rad(ang)
-						local r2 = drive(env, rail, s1, side * (half - bw + overlap), yaw1, yaw1, v, 0, 1.5, true)
+						local r2 = drive(env, rail, s1, side * (env.sp:halfAt(rail.b) - bw + overlap), yaw1, yaw1, v, 0, 1.5, true)
 						record(string.format("end of rail %d (driven backwards up the road), %d studs/s, %s over its line, %d deg", ri, v, fmt(overlap, 1), ang), r2)
 					end
 				end
@@ -383,7 +385,7 @@ function Tests.run(_self, folder)
 		table.insert(checks, { name = name, ok = ok == true, detail = detail })
 	end
 	local env = setup(folder)
-	local D, half = env.D, env.half
+	local D = env.D
 	check("the road has K-rails to drive at", #env.rails == RAILS, `{#env.rails} runs of {MIN_RUN} studs or more, seed {SEED}`)
 
 	local res = sweepGrid(env, GRIDS.small, { hit = true, ends = true })
@@ -416,7 +418,7 @@ function Tests.run(_self, folder)
 		local velYaw = roadYaw - side * math.rad(theta)
 		local gap = 2 + v * math.sin(math.rad(theta)) * 0.25
 		local back = (gap + 1) / math.max(math.tan(math.rad(theta)), 0.05)
-		return drive(env, rail, math.max(rail.a + 2, sAt - back), side * (half - bw - 1 - gap), velYaw, velYaw, v, 0, 1, false)
+		return drive(env, rail, math.max(rail.a + 2, sAt - back), side * (env.sp:halfAt(sAt) - bw - 1 - gap), velYaw, velYaw, v, 0, 1, false)
 	end
 	local hard, graze = hit(85, 140), hit(8, 140)
 	check(
