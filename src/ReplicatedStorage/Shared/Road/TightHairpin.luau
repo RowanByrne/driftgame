@@ -327,13 +327,13 @@ function TightHairpin.island(spline: any, e: Entry): Island
 	local bx, bz = spline:planAt(e.sB)
 	local ox, oz = (ax + bx) * 0.5, (az + bz) * 0.5
 	local dx, dz = bx - ax, bz - az
-	local D = math.max(math.sqrt(dx * dx + dz * dz), 1e-6)
-	local xx, xz = dx / D, dz / D
-	-- along: square to the neck, away from the tip (the legs part in a V either side of it, DR-17)
 	local yaw = spline:yawAt(e.sA)
-	local yx, yz = -xz, xx
-	if yx * math.sin(yaw) + yz * math.cos(yaw) < 0 then
-		yx, yz = -yx, -yz
+	local yx, yz = math.sin(yaw), math.cos(yaw) -- back along the leg in: away from the tip
+	-- across: square to the leg in, toward the leg out (the rungs `build`'s hand-back is
+	-- measured on; the leg out leaves it in a V, DR-17, so not along the neck)
+	local xx, xz = yz, -yx
+	if xx * dx + xz * dz < 0 then
+		xx, xz = -xx, -xz
 	end
 	local apex = (e.sA + e.sB) * 0.5
 	local isl: any = {

@@ -54,7 +54,7 @@ return {
 	FanInsideMin = 18, -- studs: the fan stops this far short of the bend's centre
 	-- (a tight hairpin's lobe, DR-17: its fan reaches to the island's rounded tip, this far from
 	-- the lobe's centre: half the island at the neck, `TightHairpin.NeckGap`)
-	FanTipMin = 7, -- studs
+	FanTipMin = 9, -- studs
 	FanGrass = 3, -- studs of grass, at least, beside a fan: its gravel step down, and a strip
 	FanTiltMargin = 3, -- degrees: a fan's edge leans no more than `MaxSurfaceTilt` less this
 	FanRate = 0.35, -- studs of fan per stud of road, averaged over its ease in and out

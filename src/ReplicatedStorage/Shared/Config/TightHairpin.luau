@@ -56,7 +56,9 @@ return {
 	-- shape"). At the neck, where the turn starts, the legs' tarmac edges are this far apart;
 	-- the turn bulges out past them (each leg bends out first), and the inside of the bulge is
 	-- the hairpin's fan (`Config.Road.FanTipMin`).
-	NeckGap = 14, -- studs
+	-- (no nearer: at 14 the upper leg's ground reached 0.12 studs up under the lower leg's
+	-- tarmac edge just past the neck, through `Ground`'s soft blend of the nearer roads)
+	NeckGap = 18, -- studs
 	-- The legs open away from the neck in a V this wide: the island between them widens as the
 	-- height between them grows, so it stays a bank.
 	Spread = 10, -- degrees
@@ -78,8 +80,8 @@ return {
 	-- purpose: the two legs' heights part by this grade times the road between them, and the
 	-- island is the bank between them. At 0.075, 31 studs of island and 120 studs of side by
 	-- side: 29 studs, 43 degrees at its steepest. The lobe (DR-17) brings the legs to `NeckGap`
-	-- with about 250 studs of road between them there: at 0.05, 12 studs down 14, 41 degrees
-	-- (0.075 would be 53), and the V keeps it under that further along.
+	-- with about 240 studs of road between them there: at 0.05, 12 studs down 18, 34 degrees
+	-- (0.075 would be 45), and the V keeps it under that further along.
 	Grade = 0.05,
 	-- Past the side by side run the grade follows the mountain as any section's does, aiming at
 	-- the hillside this far ahead.
