@@ -53,11 +53,15 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
 3. **Hairpin fans** (DR-15, built): from the user's photos of real hairpins (Japanese touge and
    Taiwanese switchbacks): the tarmac FANS OUT on the inside of a round hairpin, a deep paved bowl
    painted with white stripes, the barrier close on the outside, a small grass island in the middle.
-   - **The lanes stay normal through a round hairpin** (radius 120 or less, turning 100 degrees or
-     more in one section: a switchback's hairpins turn about 115 each), and the room is the FAN: extra
+   - **The lanes stay normal through a hairpin**, any bend of radius 90 or tighter (`WidthHairpin`;
+     the user: "any hairpins that are tighter than a certain radius". It was first radius 120 and a
+     100-degree turn in one section, which missed hairpins split over two sections; then 120 alone,
+     which fanned broad U-turns "not tight enough to deserve this"), and the room is the FAN: extra
      tarmac on the inside only (`Section.fn`, signed; `SplineGen._fan`), `FanDepth` 26 studs round the
      held arc, easing in from where the bend tightens past half its hold and out where it eases back,
-     at about `FanRate` 0.35 studs a stud; never nearer than `FanInsideMin` 18 to the bend's centre.
+     at about `FanRate` 0.35 studs a stud; never nearer than `FanInsideMin` 18 to the bend's centre. A
+     fan starts from the fan the road has reached, so a hairpin split over two sections carries it on
+     across the join, and what is left eases out in the next section.
    - **Never steeper at its edge than the car can stand on**: the inside of a turn on a grade climbs as
      much over a shorter way round, so a fan's edge near the centre leaned up to 43 degrees; each fan
      is made only as deep as keeps its edge within `MaxSurfaceTilt` less 3 degrees (measured: most 26,
@@ -77,7 +81,10 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
      walls and barriers, the drawn ground, the mesh, the trees, the dressing and the checks.
    - A hairpin barrier whose fall at the exit is a little short of `MinRun` inside its run-out may run on
      one reading (`Sample`, 4 studs) to make it, within the run-out the user set (T-334).
-4. **Tune the narrowest and widest with the user.**
+4. **Tight hairpins: a lobe with a fan** (DR-17, to build): the planned super-tight 180s
+   (`Road/TightHairpin`) get the fan too, reshaped as a real one: the legs in and out close side by
+   side, the turn itself a lobe or teardrop (the user's photo, 2026-12-12).
+5. **Tune the narrowest and widest with the user.**
 
 ## Left out
 

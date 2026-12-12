@@ -835,7 +835,13 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	-- easing out what is left, no faster than `FanRate`
 	local function easeOut()
 		if math.abs(f0) > 0.01 then
-			sec.fn = { math.clamp(math.abs(f0) / R.FanRate, 1, len - 1), 0, len, 0 }
+			local out = math.abs(f0) / R.FanRate
+			if out <= len - 0.5 then
+				sec.fn = { math.max(out, 0.5), 0, len, 0 }
+			else
+				-- (too short a section to finish: as far as it goes, the next one carries on)
+				sec.fn = { len, f0 - math.sign(f0) * R.FanRate * len }
+			end
 		end
 	end
 	if not radius then
@@ -874,25 +880,30 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	local inside = -dir
 	local carried = a <= 1 and f0 * inside > 0 -- the same hairpin, on from the last section
 	local runsOn = b >= len - 1 -- still tight at the section's end
-	-- the knots for a fan `depth` deep, from `f0`: in order, the last at `len`
+	-- the knots for a fan `depth` deep, from `f0`: in order, the last at `len`. EVERY CHANGE AT
+	-- NO MORE THAN `FanRate`: a knot that would come sooner is put later (or, past the section,
+	-- left for the next to carry on), so the fan's edge never steps
 	local function knotsFor(depth: number): { number }
 		local f = inside * depth
 		local half = math.min(depth / R.FanRate * 0.5, (b - a) / 3)
 		local ks: { number } = {}
+		local lastU, lastV = 0, f0
 		local function add(u: number, v: number)
-			local last = if #ks > 0 then ks[#ks - 1] else 0
-			u = math.clamp(u, last + 0.5, len)
-			if u <= len - 0.5 or #ks == 0 then
+			u = math.max(u, lastU + math.max(math.abs(v - lastV) / R.FanRate, 0.5))
+			if u <= len - 0.5 then
 				table.insert(ks, u)
 				table.insert(ks, v)
+				lastU, lastV = u, v
 			end
 		end
-		if carried then
-			add(math.max(math.abs(f - f0) / R.FanRate, 1), f)
+		if f0 * inside > 0 then
+			-- (the same way round: on from the fan the road has, the same hairpin carried over
+			-- the join or the next one close behind)
+			add(if carried then 0 else a + half, f)
 		else
 			if math.abs(f0) > 0.01 then
 				-- (a fan the other way, or one left over: gone before this one starts)
-				add(math.max(math.abs(f0) / R.FanRate, 1), 0)
+				add(0, 0)
 			end
 			add(a - half, 0)
 			add(a + half, f)
@@ -902,13 +913,8 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 			add(b + half, 0)
 		end
 		-- the last knot at the section's end, holding what it reached
-		local v = if #ks > 0 then ks[#ks] else f0
-		if #ks > 0 and ks[#ks - 1] >= len - 0.5 then
-			ks[#ks - 1] = len
-		else
-			table.insert(ks, len)
-			table.insert(ks, if runsOn then f else v)
-		end
+		table.insert(ks, len)
+		table.insert(ks, lastV)
 		return ks
 	end
 	-- NO STEEPER AT ITS EDGE THAN THE CAR CAN STAND ON (`MaxSurfaceTilt`, less `FanTiltMargin`):
