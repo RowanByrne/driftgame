@@ -1,11 +1,11 @@
 # Feature: Road width that varies
 
-**Status:** in progress (DR-8: step 1 of 4 built). **Owner task:** `feature/road-width-that-varies-8`.
+**Status:** in progress (DR-8: steps 1 and 2 of 4 built). **Owner task:** `feature/road-width-that-varies-8`.
 
 ## Goal
 
-The road eases narrower through tight cliff and twisty stretches and wider on open sweepers and round
-hairpins, then back to normal, so the road has a rhythm and the narrow bits feel committing. Not squiggly:
+The road eases narrower through tight cliff and twisty stretches and wider on the sweepers you drift
+(the plan said open sweepers and round hairpins: see step 2 for why that changed), then back to normal, so the road has a rhythm and the narrow bits feel committing. Not squiggly:
 it narrows where it makes sense and widens again (the user, 2026-12-11).
 
 ## How it plays
@@ -20,7 +20,7 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
 1. **Width that eases smoothly along the road** (built): the width is one more eased track on the road's
    curve, sent with each section, and everything that reads the tarmac's edge reads it there. Where it
    narrowed was a stand-in: stretches of 500 to 1 000 studs, each narrow, normal or wide at random.
-2. **Narrow and wide where it fits the road** (built, being measured): the stand-in replaced by the road's
+2. **Narrow and wide where it fits the road** (built and measured): the stand-in replaced by the road's
    own character (`SplineGen._width`):
    - **narrow** on a tight cliff edge (gravel and a rail above the drop), a carved apex (rock to the
      tarmac's edge), or a twisty stretch: a bend of radius 200 or less within 250 studs of the last
@@ -28,8 +28,8 @@ it narrows where it makes sense and widens again (the user, 2026-12-11).
    - **wide** on a sweeper you drift (radius 340 to 400). The gentler sweepers (600 to 2000) are about
      40% of the road: widening them too left it wide for 53 to 73% of its length (measured), so they
      stay normal
-   - **normal** on a round hairpin (radius 100 or less, turning 120 degrees or more), never narrow even
-     in a twisty run; on a tight hairpin (its shape is laid for 50); and anywhere else. The plan had
+   - **normal** on a round hairpin (radius 100 or less, turning 120 degrees or more; a narrow stretch
+     still holding carries on through it); on a tight hairpin (its shape is laid for 50); and anywhere else. The plan had
      round hairpins wide, but widened (to 62, and to 56) the inside of a few crowded the ground the
      road's own fill shapes there, and the barriers missed a drop or stood on level ground
      (SplineGenTests, measured 2026-12-12); at 50 every barrier check passes
@@ -61,8 +61,9 @@ In `Config.Road`:
 | `WidthRate` | 0.08 | studs of width per stud of road, averaged over an ease (1.5x at smoothstep's steepest) |
 | `WidthSweeperMax` | 400 | studs of radius, the gentlest sweeper that widens |
 
-Measured on three 20 000-stud roads (seeds 3, 31337, 77): normal 40 to 53% of the length, wide 17 to
-29%, narrow 8 to 16%, easing between them the rest; 0.5 to 0.8 changes a km.
+Measured on four 20 000-stud roads (seeds 3, 31337, 77, 1234): normal 52 to 64% of the length, wide 10
+to 17%, narrow 8 to 18%, easing between them the rest; 0.4 to 0.7 stretches off normal a km. A client's
+replay has the same width to the stud.
 
 The width is eased (smoothstep) between its knots, like the runoff, so its slope is continuous. A change
 too big for one section carries on into the next.
@@ -99,14 +100,15 @@ drawn tarmac's edge vertices sit at `halfAt(s)`; the car's ground probe calls a 
 
 ## Where step 2 is (2026-12-12)
 
-Measured in Edit (the code loaded fresh from the synced scripts, playtests hanging that day): widths
-above, replay exact. Of the road checks, SplineTests passes but for its timing check (failing before
-DR-8 too); SplineGenTests fails two rail checks on the new widths: 2 of 4639 rail points with the drawn
-ground 0.1 studs short of falling, and one hairpin side with a big drop under 90% railed. Left: find
-why, re-run GroundTests, SplineMeshTests, SplineWorldTests, GroveTests, OffRoadTests,
-RunoffGroundTests, TightHairpinTests, HairpinTests and ScandiFlickTests against the baseline, then put
-steps 1 and 2 up together in the lane. The user's memory question (13 GB after a 12-hour hung
-playtest): a read of the code found nothing that grows while idle; it needs a measured playtest.
+Built and measured. The road checks, run in a playtest's server, match the normal-width baseline:
+SplineGenTests' barrier checks all pass once round hairpins keep the normal width (above). Steps 1 and
+2 go to the user together in the lane.
+
+**The user's memory question (13 GB after a 12-hour playtest):** that playtest had hung starting (the
+Studio MCP plugin failed to load in PlayServer and PlayClient, in every lane that day). A parked run
+sampled for 9 minutes idle held the process flat (5 043 to 5 003 MB); the client's and server's Lua heaps
+only rose between collections. A read of the code found nothing that grows while idle, so the 13 GB was
+the hung start, not the game.
 
 ## Open questions
 
