@@ -1530,6 +1530,19 @@ function CarCameraController:DebugRoadProbe(opts)
 		return road:terrainY(s, d), s
 	end
 
+	-- Whether the road's own surface stands between the eye and `p` (at `s` along the road).
+	local function hidden(eye: Vector3, p: Vector3, camS: number, s: number): boolean
+		for k = 1, 15 do
+			local t = k / 16
+			local q = eye:Lerp(p, t)
+			local gy = groundAt(q, camS + (s - camS) * t)
+			if gy and q.Y < gy then
+				return true
+			end
+		end
+		return false
+	end
+
 	local function sight(cf: CFrame, fov: number, s0: number): (number, string)
 		local eye = cf.Position
 		local tanHalf = math.tan(math.rad(fov) * 0.5)
@@ -1546,17 +1559,40 @@ function CarCameraController:DebugRoadProbe(opts)
 			if -lp.Z <= EPS or math.abs(lp.Y) / -lp.Z > tanHalf then
 				return x - 4, "frame"
 			end
-			for k = 1, 15 do
-				local t = k / 16
-				local q = eye:Lerp(p, t)
-				local gy = groundAt(q, camS + (s - camS) * t)
-				if gy and q.Y < gy then
-					return x - 4, "road"
-				end
+			if hidden(eye, p, camS, s) then
+				return x - 4, "road"
 			end
 			x += 4
 		end
 		return sightMax, "max"
+	end
+
+	-- Where the road's centre line `x` studs ahead of the car sits on screen, as a share of
+	-- the screen's height from the top: "hidden" behind the road, "below" or "above" the
+	-- frame, or a number.
+	local function roadOnScreen(cf: CFrame, fov: number, s0: number, x: number): any
+		local s = s0 + x
+		if s > road.length then
+			return "unlaid"
+		end
+		local eye = cf.Position
+		local px, py, pz = road:surfaceXYZ(s, 0)
+		local p = Vector3.new(px, py + 0.5, pz)
+		local lp = cf:PointToObjectSpace(p)
+		if -lp.Z <= EPS then
+			return "behind"
+		end
+		local y = 0.5 - 0.5 * (lp.Y / -lp.Z) / math.tan(math.rad(fov) * 0.5)
+		if y > 1 then
+			return "below"
+		elseif y < 0 then
+			return "above"
+		end
+		local camS = road:projectFrom(eye.X, eye.Z, s0 - 40) or (s0 - 40)
+		if hidden(eye, p, camS, s) then
+			return "hidden"
+		end
+		return math.floor(y * 1000 + 0.5) / 1000
 	end
 
 	local function run(config, against)
@@ -1634,6 +1670,19 @@ function CarCameraController:DebugRoadProbe(opts)
 						pitchDeg = math.floor(math.deg(math.asin(math.clamp(cf.LookVector.Y, -1, 1))) * 10 + 0.5) / 10,
 						-- the car's middle as a share of screen height from the top
 						carScreenY = math.floor((0.5 - 0.5 * (lp.Y / math.max(-lp.Z, EPS)) / tanHalf) * 1000 + 0.5) / 1000,
+						-- the camera's height above the road's surface at the car, square to it:
+						-- how high it sits over the slope it is looking down
+						clearNormal = math.floor((eye - road:surface(s, 0)):Dot(road:normalAt(s, 0)) * 10 + 0.5) / 10,
+						-- where the road's centre line sits on screen this far ahead of the car
+						-- (string keys: a bridge drops a table's sparse number keys)
+						roadAt = {
+							at15 = roadOnScreen(cf, rig.fov, s, 15),
+							at30 = roadOnScreen(cf, rig.fov, s, 30),
+							at60 = roadOnScreen(cf, rig.fov, s, 60),
+							at100 = roadOnScreen(cf, rig.fov, s, 100),
+							at200 = roadOnScreen(cf, rig.fov, s, 200),
+							at300 = roadOnScreen(cf, rig.fov, s, 300),
+						},
 					})
 				end
 			end
