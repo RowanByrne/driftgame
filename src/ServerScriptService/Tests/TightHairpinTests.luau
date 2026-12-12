@@ -62,7 +62,7 @@ local function drawnAsGround(sp, isl, ctx): (number, string, number)
 			-- island fades out, and a share under 2% of a bank moves no ground)
 			if w > 0.02 then
 				local s, dd = sp:project(gx, gz, 120)
-				local off = if s and dd then math.abs(dd) - sp:halfAt(s) else nil -- past the road's own edge there (DR-8)
+				local off = if s and dd then math.abs(dd) - sp:halfAt(s, if dd < 0 then -1 else 1) else nil -- past the road's own edge there (DR-8)
 				if off and off > 3 then
 					local _, _, past = Ground.at(ctx, gx, gz)
 					m += 1
@@ -137,7 +137,7 @@ local function run(check, log, opts)
 		local ctx = Ground.context(sp.mountain, sp, isl.minX - 80, isl.minZ - 80, isl.maxX + 80, isl.maxZ + 80)
 		local worstEdge, worstThrough, edgeAt, n = 0, -math.huge, "", 0
 		for s = e.sIn, e.sOut, 2 do
-			local d = -dir * sp:halfAt(s) -- the tarmac's edge at the road's own width here (DR-8)
+			local d = -dir * sp:halfAt(s, -dir) -- the tarmac's edge at the road's own width here (DR-8)
 			local cx, cz = sp:planAt(s)
 			local yaw = sp:yawAt(s)
 			local rx, rz = math.cos(yaw), -math.sin(yaw)
@@ -190,7 +190,7 @@ local function run(check, log, opts)
 				local y = Ground.at(ctx, x, z)
 				-- (only the ground: on the tarmac the road draws itself)
 				local s, dd = sp:project(x, z, 80)
-				local onRoad = s and dd and math.abs(dd) < sp:halfAt(s)
+				local onRoad = s and dd and math.abs(dd) < sp:halfAt(s, if dd < 0 then -1 else 1)
 				-- (only where the island has a say: the cuts and fills beside the road are the
 				-- mountain's, walls on steep ground by design, and GroundTests' to judge)
 				-- (wholly the island only: this road is laid by hand, not fitted to the mountain,
@@ -289,7 +289,7 @@ local function run(check, log, opts)
 							local v = nil
 							if w > 0 then
 								local ps, pd = sp:project(gx, gz, 80)
-								if not (ps and pd and math.abs(pd) < sp:halfAt(ps)) then
+								if not (ps and pd and math.abs(pd) < sp:halfAt(ps, if pd < 0 then -1 else 1)) then
 									v = { (Ground.at(gctx, gx, gz)), (Ground.at(bare, gx, gz)) }
 								end
 							end
@@ -334,7 +334,7 @@ local function run(check, log, opts)
 					end
 				end
 				for s = e.sIn, e.sOut, 4 do
-					local d = -e.dir * sp:halfAt(s) -- (DR-8)
+					local d = -e.dir * sp:halfAt(s, -e.dir) -- (DR-8)
 					local cx, cz = sp:planAt(s)
 					local yaw = sp:yawAt(s)
 					local rx, rz = math.cos(yaw), -math.sin(yaw)

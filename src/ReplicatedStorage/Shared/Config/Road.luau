@@ -56,7 +56,7 @@ return {
 	-- ITS PAINT (`SplineMesh`): the white edge line runs on along the fan's outer edge, a white
 	-- line stays where the lanes end, and white stripes cross the fan between them
 	FanStripeEvery = 9, -- studs of road between the stripes, from the road's start
-	FanStripeWidth = 1.2, -- studs, each stripe along the lanes' edge (round a hairpin it fans out)
+	FanStripeWidth = 1.2, -- studs, each stripe
 	FanPaintFrom = 3, -- studs: a fan narrower than this is not painted
 	FanPaintGap = 0.6, -- studs between a stripe's ends and the lines
 	-- THE FARTHEST THE TARMAC'S EDGE IS FROM THE CENTRE LINE anywhere: the widest lanes' half

@@ -103,8 +103,8 @@ function parts.limits(check)
 			end
 			px, pz, pyaw = x, z, yaw
 			if s % 5 == 0 then
-				local h = sp:halfAt(s) -- (the kerb where it is, DR-8)
-				for _, d in { -h, 0, h } do
+				-- (the kerb where it is, each side's, DR-8 and DR-15)
+				for _, d in { -sp:halfAt(s, -1), 0, sp:halfAt(s, 1) } do
 					local n = sp:normalAt(s, d)
 					worst.minNy = math.min(worst.minNy, n.Y)
 				end
@@ -159,7 +159,11 @@ function parts.crossing(check)
 					if legs[i] and legs[j] then
 						legsPairs += 1
 						-- the gap between the two legs' tarmac, each as wide as it is there (DR-8)
-						local gap = math.sqrt(d2) - sp:halfAt(si) - sp:halfAt(ss[j])
+						-- on the side facing the other (DR-15)
+						local yi, yj = sp:yawAt(si), sp:yawAt(ss[j])
+						local sideI = if dx * math.cos(yi) - dz * math.sin(yi) < 0 then -1 else 1
+						local sideJ = if dz * math.sin(yj) - dx * math.cos(yj) < 0 then -1 else 1
+						local gap = math.sqrt(d2) - sp:halfAt(si, sideI) - sp:halfAt(ss[j], sideJ)
 						if gap < legsDist then
 							legsDist = gap
 							legsAt = `seed {seed}, s {math.floor(si)} and {math.floor(ss[j])}`
@@ -491,7 +495,7 @@ function parts.terrain(check)
 			local k = sp:curvatureAt(u)
 			if math.abs(k) > 1 / 400 and not inTightTurn(sp, u) then
 				local inside = if k > 0 then -1 else 1
-				local reach = (sp:halfAt(u) + sp:runoffAt(u, inside)) * math.abs(k)
+				local reach = (sp:halfAt(u, inside) + sp:runoffAt(u, inside)) * math.abs(k)
 				insideWorst = math.max(insideWorst, reach)
 				insideN += 1
 			end
@@ -607,7 +611,7 @@ function parts.terrain(check)
 		local s = 50 + rng:NextNumber() * (sp.length - 100)
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
 		local w = sp:runoffAt(s, side)
-		local half = sp:halfAt(s)
+		local half = sp:halfAt(s, side)
 		-- tarmac, grass, and past the edge
 		local dT = side * rng:NextNumber() * half
 		local dG = side * (half + 0.01 + rng:NextNumber() * math.max(0, w - 0.02))
@@ -866,7 +870,7 @@ function parts.tight(check)
 					if not sp:kRailAt(u, side) then
 						unrailed += 1
 					end
-					local half = sp:halfAt(u) -- (DR-8)
+					local half = sp:halfAt(u, side) -- (DR-8)
 					if sp:groundKind(u, side * (half + w * 0.5)) ~= Spline.GRAVEL or sp:groundKind(u, side * (half + w + 0.3)) ~= Spline.GRASS then
 						wrongKind += 1
 					end

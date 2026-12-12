@@ -434,7 +434,7 @@ function Tests.run()
 								end
 							end
 						end
-						if s and d and not onTree and math.abs(d) <= spline:halfAt(s) + spline:runoffAt(s, side) + 0.01 then
+						if s and d and not onTree and math.abs(d) <= spline:halfAt(s, side) + spline:runoffAt(s, side) + 0.01 then
 							local y = spline:terrainY(s, d)
 							worstV = math.max(worstV, math.abs(p.Y - y))
 							n += 1
@@ -651,7 +651,11 @@ function Tests.run()
 		local spacers, bolts, ends, striped = 0, 0, 0, 0
 		local function insideWall(p: BasePart, depth: number): boolean
 			local s, d = spline:project(p.Position.X, p.Position.Z)
-			return s ~= nil and math.abs(d) - depth / 2 >= spline:halfAt(s) - 1e-3 and math.abs(d) + depth / 2 <= spline:halfAt(s) + T.KRailThickness + 1e-3
+			if s == nil then
+				return false
+			end
+			local half = spline:halfAt(s, if d < 0 then -1 else 1) -- the edge on the rail's side (DR-15)
+			return math.abs(d) - depth / 2 >= half - 1e-3 and math.abs(d) + depth / 2 <= half + T.KRailThickness + 1e-3
 		end
 		for _, model in models do
 			local byName = {}
@@ -672,9 +676,10 @@ function Tests.run()
 						end
 					end
 					if bestS then
-						worstFace = math.max(worstFace, math.abs(best - spline:halfAt(bestS)))
+						local bestSide = if bestD < 0 then -1 else 1
+						worstFace = math.max(worstFace, math.abs(best - spline:halfAt(bestS, bestSide)))
 						local top = p.CFrame * Vector3.new(0, p.Size.Y / 2, 0)
-						local edgeY = spline:terrainY(bestS, (if bestD < 0 then -1 else 1) * spline:halfAt(bestS))
+						local edgeY = spline:terrainY(bestS, bestSide * spline:halfAt(bestS, bestSide))
 						worstTop = math.max(worstTop, math.abs(top.Y - edgeY - T.KRailHeight))
 					end
 					local nextP = byName[`KRailTop_{id}_{tonumber(n) + 1}`]

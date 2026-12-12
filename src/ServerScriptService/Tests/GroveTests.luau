@@ -123,7 +123,7 @@ local function run(check)
 				end
 				local s, d = sp:project(it.x, it.z, Config.Road.EdgeReach + 80)
 				if s and d then
-					local e = math.abs(d) - sp:halfAt(s) -- past the road's own edge here (DR-8)
+					local e = math.abs(d) - sp:halfAt(s, if d < 0 then -1 else 1) -- past the road's own edge here (DR-8)
 					if e <= 0 then
 						onTarmac += 1
 					end
