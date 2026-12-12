@@ -237,6 +237,15 @@ end
 -- piece at `opts.from` studs, the car put down there and driven by `RunTests`' autopilot (the
 -- real model, on the live road's maths) to `opts.to`. Returns the drive's numbers: steps off
 -- the tarmac, airborne, touching a wall, speeds, how much of it sideways.
+-- Studio only, IN A PLAYTEST: set `Range.ClimbFlow` in the server's own copy of the config, so
+-- another suite can be run through the bridge with the switch off and on (`switch(false)`, then
+-- the suite, then `switch(true)`). Returns what it was.
+function Tests.switch(_, on: boolean): boolean
+	local was = Config.Range.ClimbFlow
+	Config.Range.ClimbFlow = on
+	return was
+end
+
 function Tests.drive(_, opts)
 	-- (`opts.flow` false: the same seed's road with the switch off, today's, to compare; the switch
 	-- is read as each leg is planned, so it stays set for the whole drive)
