@@ -885,7 +885,10 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 	-- left for the next to carry on), so the fan's edge never steps
 	local function knotsFor(depth: number): { number }
 		local f = inside * depth
-		local half = math.min(depth / R.FanRate * 0.5, (b - a) / 3)
+		-- (in and out within the tight stretch itself, where the grass inside the bend is still
+		-- its narrow strip: eased on past it, a fan's edge curved away under wide grass faster
+		-- than the drawn ground follows, most of a stud off at its outer edge, measured)
+		local ease = depth / R.FanRate
 		local ks: { number } = {}
 		local lastU, lastV = 0, f0
 		local function add(u: number, v: number)
@@ -899,18 +902,18 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 		if f0 * inside > 0 then
 			-- (the same way round: on from the fan the road has, the same hairpin carried over
 			-- the join or the next one close behind)
-			add(if carried then 0 else a + half, f)
+			add(if carried then 0 else a + ease, f)
 		else
 			if math.abs(f0) > 0.01 then
 				-- (a fan the other way, or one left over: gone before this one starts)
 				add(0, 0)
 			end
-			add(a - half, 0)
-			add(a + half, f)
+			add(a, 0)
+			add(a + ease, f)
 		end
 		if not runsOn then
-			add(b - half, f)
-			add(b + half, 0)
+			add(b - ease, f)
+			add(b, 0)
 		end
 		-- the last knot at the section's end, holding what it reached
 		table.insert(ks, len)
@@ -953,7 +956,9 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?)
 		end
 		return true
 	end
-	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - R.FanInsideMin)
+	-- (no deeper than it can ease in and out of within the tight stretch, at `FanRate`)
+	local eases = (if carried then 0 else 1) + (if runsOn then 0 else 1)
+	local depth = math.min(R.FanDepth, radius - R.Width * 0.5 - R.FanInsideMin, if eases > 0 then math.floor(R.FanRate * (b - a) / eases * 0.9) else R.FanDepth)
 	local ks = knotsFor(math.max(depth, 0))
 	while depth >= R.FanPaintFrom and not standable(ks) do
 		depth -= 1
