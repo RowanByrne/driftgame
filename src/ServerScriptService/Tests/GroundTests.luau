@@ -25,7 +25,6 @@ end
 
 local function run(check, opts)
 	local G = Config.Spline.Ground
-	local half = Config.Road.Width * 0.5
 	local length = (opts and opts.length) or LENGTH
 	local reach = Ground.reach()
 
@@ -108,7 +107,7 @@ local function run(check, opts)
 			-- no ground above the road's surface or its runoff, and the edge meets it
 			for s = s0, s0 + step, 8 do
 				for _, side in { -1, 1 } do
-					local w = half + sp:runoffAt(s, side)
+					local w = sp:halfAt(s) + sp:runoffAt(s, side) -- the road's own width here (DR-8)
 					for _, share in { 0, 0.3, 0.6, 0.9, 1 } do
 						local d = side * w * share
 						local px, py, pz = sp:terrainXYZ(s, d)
@@ -358,7 +357,6 @@ function Tests.profile(_, opts)
 	local step = opts.step or 16
 	local out = opts.out or 20
 	local edge = opts.edge or 8
-	local half = Config.Road.Width * 0.5
 	local cuts: { number } = {}
 	local res = {
 		seeds = #seeds,
@@ -430,7 +428,7 @@ function Tests.profile(_, opts)
 			local rx, rz = math.cos(yaw), -math.sin(yaw)
 			local above = {}
 			for _, side in { -1, 1 } do
-				local w = half + sp:runoffAt(s, side)
+				local w = sp:halfAt(s) + sp:runoffAt(s, side) -- the road's own width here (DR-8)
 				local d = side * (w + out)
 				above[side] = Ground.h(field, x + rx * d, z + rz * d) - sp:terrainY(s, side * w)
 			end

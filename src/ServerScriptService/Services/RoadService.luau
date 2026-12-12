@@ -657,7 +657,7 @@ function RoadService:SafeStart(position: Vector3?): CFrame?
 	if position then
 		-- (from as far out as a car on the mountain gets before it is put back, T-258: the
 		-- nearest road to it, not the leader's)
-		want = generator:locate(position, Config.Road.Width * 0.5 + Config.Drift.OffRoad.PutBack + 50)
+		want = generator:locate(position, Config.Road.WidthWide * 0.5 + Config.Drift.OffRoad.PutBack + 50)
 	end
 	want = want or windowCentre
 
@@ -689,7 +689,7 @@ function RoadService:PieceAt(position: Vector3)
 	if not generator then
 		return nil
 	end
-	local n, t, lateral = generator:locate(position)
+	local n, t, lateral, half = generator:locate(position)
 	if not n then
 		return nil
 	end
@@ -700,7 +700,8 @@ function RoadService:PieceAt(position: Vector3)
 		lateral = lateral,
 		kind = piece.kind,
 		variant = piece.id,
-		onRoad = lateral <= Config.Road.Width * 0.5,
+		onRoad = lateral <= half,
+		half = half, -- the tarmac's half width there (DR-8)
 	}
 end
 

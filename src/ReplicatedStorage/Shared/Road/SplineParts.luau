@@ -208,8 +208,11 @@ function SplineParts.build(spline: Spline.Spline, s0: number, s1: number, parent
 	local made = 0
 	for i = 0, slices - 1 do
 		local sa, sb = s0 + i * ds, s0 + (i + 1) * ds
-		local la, ra = point(spline, sa, -half), point(spline, sa, half)
-		local lb, rb = point(spline, sb, -half), point(spline, sb, half)
+		-- (each end at its own width, DR-8; the barrier at the slice's middle's)
+		local ha, hb = spline:halfAt(sa), spline:halfAt(sb)
+		half = (ha + hb) * 0.5
+		local la, ra = point(spline, sa, -ha), point(spline, sa, ha)
+		local lb, rb = point(spline, sb, -hb), point(spline, sb, hb)
 		local tris: { BasePart } = {}
 		-- the diagonal alternates, as on the piece road, so no one edge carries the error
 		if i % 2 == 0 then
@@ -236,8 +239,8 @@ function SplineParts.build(spline: Spline.Spline, s0: number, s1: number, parent
 				local a = point(spline, sa, off)
 				local b = point(spline, sb, off)
 				-- upright, along the chord, standing from the road edge's height
-				local ea = spline:heightAt(sa) + side * half * math.tan(spline:bankAt(sa))
-				local eb = spline:heightAt(sb) + side * half * math.tan(spline:bankAt(sb))
+				local ea = spline:heightAt(sa) + side * ha * math.tan(spline:bankAt(sa))
+				local eb = spline:heightAt(sb) + side * hb * math.tan(spline:bankAt(sb))
 				local base = (ea + eb) * 0.5
 				local mid = Vector3.new((a.X + b.X) * 0.5, base + (R.BarrierHeight - R.BarrierSink) * 0.5, (a.Z + b.Z) * 0.5)
 				local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)

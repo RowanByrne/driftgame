@@ -40,6 +40,7 @@
 -- the range's way on is down it, and the edges' sides are read against it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Spline = require(script.Parent.Spline)
@@ -182,6 +183,11 @@ export type Gen = typeof(setmetatable(
 		crng: Random, -- the carved apexes' own stream, so they move no other choice (T-182)
 		hrng: Random, -- the tight hairpins' own stream (T-333), so they move no other choice
 		wrng: Random, -- the descent legs' weave (T-337), its own stream
+		-- the road's width (DR-8, `_width`): the aim and the s it holds to
+		widthMemo: { aim: number, holdTo: number },
+		-- how steep the mountain is across each section `_terrain` has read, on average (0 to 1,
+		-- `Ground.steepness`), for its width; weak, so a section dropped is gone from it
+		steepness: { [Spline.Section]: number },
 		-- the weave of the leg the road is on (T-337): how far either way, over what wave, from
 		-- what phase, and where along the leg it is gone by
 		weave: { amp: number, wave: number, phase: number, upTo: number }?,
@@ -285,6 +291,8 @@ function SplineGen.new(seed: number, origin: Spline.Origin?, clearOverride: numb
 		crng = Random.new((seed * 19 + 3089) % 2 ^ 31), -- not the groves' seed: a stream of its own
 		hrng = Random.new((seed * 23 + 4099) % 2 ^ 31),
 		wrng = Random.new((seed * 29 + 5101) % 2 ^ 31),
+		widthMemo = { aim = Config.Road.Width, holdTo = 0 },
+		steepness = setmetatable({}, { __mode = "k" }) :: any,
 		tightNext = 0,
 		tightLast = -math.huge,
 		-- the mountain starts on the side the uphill direction is on (with the fall line square
@@ -407,19 +415,22 @@ function SplineGen._terrain(self: Gen, sec: Spline.Section)
 	-- steep (`_slopeRunoff`), not at random. A grove only where it is shallow the whole way:
 	-- its wide runoff on a steep slope would be a deep cut
 	local slope = if tag ~= "Start" then self:_slopeRunoff(sec) else nil
+	-- (how steep the mountain is across the section, on average: the width reads it, DR-8)
+	local steep = 0
 	if slope then
 		local G = Config.Spline.Ground
 		for _, kn in slope do
-			if kn[2] < G.RunoffWide - 1 then
+			steep += kn[4] / #slope
+			if math.min(kn[2], kn[3]) < G.RunoffWide - 1 then
 				grove[-1], grove[1] = nil, nil
-				break
 			end
 		end
 	end
+	self.steepness[sec] = steep
 
 	-- Each side on its own, never changing faster than a quarter of a stud per stud, so the
 	-- grass's edge never runs at the car faster than about 14 degrees (smoothstep's steepest
-	-- is 1.5 times that)
+	-- is 1.5 times that); each side's own width, and a hairpin's apron, from `_slopeRunoff`
 	local function runoff(side: number): { number }
 		if not slope then
 			self.runoff[side] = T.StartRunoff
@@ -429,7 +440,7 @@ function SplineGen._terrain(self: Gen, sec: Spline.Section)
 		local prev, prevAt = self.runoff[side], 0
 		for _, kn in slope do
 			local at = kn[1]
-			local w = if grove[side] then between(T.GroveRunoff) else kn[2]
+			local w = if grove[side] then between(T.GroveRunoff) else (if side < 0 then kn[2] else kn[3])
 			local most = 0.25 * (at - prevAt)
 			w = math.clamp(w, prev - most, prev + most)
 			table.insert(out, at)
@@ -720,6 +731,86 @@ function SplineGen._carve(self: Gen, sec: Spline.Section)
 	self.stats.carved += 1
 end
 
+-- THE ROAD'S WIDTH (DR-8, features/road-width.md): the width this section eases to, written
+-- into it as knots `wd`. It eases from the width the road has reached, toward an AIM, no
+-- faster than `Config.Road.WidthRate`, and holds there; a change too big for the section
+-- carries on into the next. It reads the section's curve and mountainside and nothing else
+-- reads it back, so the curve, the mountainside and the dressing are the road they were.
+--
+-- THE AIM IS WHAT A REAL MOUNTAIN ROAD DOES THERE (the user: "it should get narrow where it
+-- makes sense, then get wider again", not squiggly; then, 2026-12-12, "research how road
+-- width changes irl": wider in tight hairpins, thinner on steep cliffsides):
+--   WIDE    a tight hairpin (`WidthHairpin` radius or less, turning `WidthHairpinTurn`
+--           degrees or more): curve widening, a car's rear wheels tracking inside its fronts;
+--           and a sweeper you drift (`WidthSweeper` to `WidthSweeperMax` radius) where the
+--           mountain is not a cliffside (the gentler sweepers are most of the road, so they
+--           stay normal)
+--   NARROW  the road cut into a cliffside: a tight cliff edge (gravel and a rail above the
+--           drop, T-181), a carved apex (the rock to the tarmac's edge, T-182), or the
+--           mountain steep across the section (`WidthSteep`, `steepness`, read by `_terrain`)
+--   NORMAL  anything else, and a tight hairpin (`TightHairpin.build`: its shape, its legs
+--           side by side, is laid for the normal width)
+-- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
+-- stretch never flickers; a new narrow or wide aim takes over at once.
+function SplineGen._width(self: Gen, sec: Spline.Section)
+	local R = Config.Road
+	local T = Config.Spline.Terrain
+	local len = sec.len
+	local s0 = self.spline.length
+	local memo = self.widthMemo
+	-- the section's held bend and how far it turns
+	local _, _, _, k0 = self.spline:tip()
+	local kHeld = math.abs(bendCurvature(sec.k))
+	local radius = if kHeld > 1e-9 then 1 / kHeld else math.huge
+	local turn, kPrev, sPrev = 0, k0, 0
+	for j = 1, #sec.k, 2 do
+		turn += 0.5 * (kPrev + sec.k[j + 1]) * (sec.k[j] - sPrev)
+		kPrev, sPrev = sec.k[j + 1], sec.k[j]
+	end
+	turn = math.deg(math.abs(turn))
+	local carved = false
+	for _, knots in { sec.rl, sec.rr } do
+		for j = 2, #(knots or {}), 2 do
+			if math.abs((knots :: { number })[j] - T.CarvedGap) < 1e-6 then
+				carved = true
+			end
+		end
+	end
+	local cliffside = (self.steepness[sec] or 0) >= R.WidthSteep
+	local want: number? = nil
+	if sec.tag == "Start" then
+		want = R.Width
+	elseif sec.th then
+		want = R.Width
+	elseif radius <= R.WidthHairpin and turn >= R.WidthHairpinTurn then
+		want = R.WidthWide
+	elseif sec.gl or carved or cliffside then
+		want = R.WidthNarrow
+	elseif radius >= R.WidthSweeper and radius <= R.WidthSweeperMax then
+		want = R.WidthWide
+	end
+	if want and (want ~= R.Width or sec.th or sec.tag == "Start") then
+		memo.aim, memo.holdTo = want, s0 + len + R.WidthHold
+	elseif s0 >= memo.holdTo then
+		memo.aim = R.Width
+	end
+	local aim = memo.aim
+	-- (in Studio, `workspace.__road_width_varies = false`: every road made from then on is the
+	-- normal width throughout, to compare with, and for the tests' before-and-after)
+	if RunService:IsStudio() and workspace:GetAttribute("__road_width_varies") == false then
+		aim = R.Width
+	end
+	local w0 = self.spline:widthAt(self.spline.length)
+	local ramp = math.abs(aim - w0) / R.WidthRate
+	if ramp < 1e-6 then
+		sec.wd = { len, w0 }
+	elseif ramp <= len - 1 then
+		sec.wd = { ramp, aim, len, aim }
+	else
+		sec.wd = { len, w0 + (if aim > w0 then 1 else -1) * R.WidthRate * len }
+	end
+end
+
 -- A client's copy: the same road from the same sections, with no choosing.
 -- `fall` is the mountain's uphill heading and `seed` the run's, as the server sent them with
 -- the road (T-190): with both, the copy carries the same mountain (`Road/Ground`, T-218).
@@ -755,6 +846,10 @@ function SplineGen._commit(self: Gen, sec: Spline.Section)
 		self.excessDescent = math.clamp(self.excessDescent - rise - cruise * ds, 0, Config.Range.ContourPitchRise)
 		self.pitchUsed = pitchSpend(self.pitchUsed, grade, nextGrade, ds)
 		prevU, grade = u, nextGrade
+	end
+	-- its width (DR-8), once its curve and mountainside are final, before it is dressed
+	if not sec.wd then
+		self:_width(sec)
 	end
 	-- dressed (T-327) once it is final, before it is laid, so what stands beside it travels
 	-- in it; the dressing reads the section and the road so far, and writes nothing else
@@ -907,26 +1002,58 @@ local function walk(x: number, z: number, yaw0: number, k0: number, knots: { num
 	return true
 end
 
--- A ground run's runoff along a section, from the mountain's side slope (T-228): {ds, width}
--- every `RunoffSlopeEvery` studs or so, the last at its end, the width `RunoffWide` on
--- shallow ground to `RunoffThin` on steep (`Ground.steepness`). The same both sides.
+-- A ground run's runoff along a section, from the mountain's side slope (T-228):
+-- {ds, left width, right width, steepness, left apron?, right apron?} every
+-- `RunoffSlopeEvery` studs or so, the last at its end. From `Ground.steepness` (0 shallow,
+-- 1 steep): `RunoffWide` on shallow ground to `RunoffThin` on steep, each side its own
+-- (DR-8): the uphill side, the cut bank's, closes in `RunoffUphill` times sooner; and the
+-- outside of a bend tighter than `ApronRadius` is at least its `Apron` (1 or 0 flags it).
 function SplineGen._slopeRunoff(self: Gen, sec: Spline.Section): { { number } }
 	local G = Config.Spline.Ground
 	local f = self.ground :: Ground.Field
 	local len = sec.len
 	local n = math.max(1, math.ceil(len / G.RunoffSlopeEvery - 1e-9))
 	local x0, z0, yaw0, k0 = self.spline:tip()
+	local D = G.SideSpan
+	local kApron = 1 / G.ApronRadius
+	local function kAt(u: number): number
+		local s, k = 0, k0
+		for j = 1, #sec.k, 2 do
+			local s1, k1 = sec.k[j], sec.k[j + 1]
+			if u <= s1 then
+				return if s1 > s then k + (k1 - k) * (u - s) / (s1 - s) else k1
+			end
+			s, k = s1, k1
+		end
+		return k
+	end
 	local out: { { number } } = {}
 	walk(x0, z0, yaw0, k0, sec.k, len / n, len / n, function(u, x, z)
 		if #out < n then
 			local yaw = yawAlong(yaw0, k0, sec.k, u)
-			local q = Ground.steepness(f, x, z, math.cos(yaw), -math.sin(yaw))
-			table.insert(out, { if #out == n - 1 then len else u, G.RunoffWide + (G.RunoffThin - G.RunoffWide) * q })
+			local rx, rz = math.cos(yaw), -math.sin(yaw)
+			local q = Ground.steepness(f, x, z, rx, rz)
+			local up = if Ground.h(f, x + rx * D, z + rz * D) >= Ground.h(f, x - rx * D, z - rz * D) then 1 else -1
+			local w = { [-1] = 0, [1] = 0 }
+			local apron = { [-1] = 0, [1] = 0 }
+			for _, side in { -1, 1 } do
+				local qs = if side == up then math.min(1, q * G.RunoffUphill) else q
+				w[side] = G.RunoffWide + (G.RunoffThin - G.RunoffWide) * qs
+			end
+			local k = kAt(u)
+			if math.abs(k) >= kApron then
+				local outside = if k > 0 then 1 else -1
+				local a = G.Apron[1] + (G.Apron[2] - G.Apron[1]) * q
+				if a > w[outside] then
+					w[outside], apron[outside] = a, 1
+				end
+			end
+			table.insert(out, { if #out == n - 1 then len else u, w[-1], w[1], q, apron[-1], apron[1] })
 		end
 		return true
 	end)
 	if #out == 0 then
-		table.insert(out, { len, self.runoff[1] })
+		table.insert(out, { len, self.runoff[-1], self.runoff[1], 0, 0, 0 })
 	elseif out[#out][1] < len then
 		out[#out][1] = len
 	end
@@ -972,7 +1099,9 @@ end
 function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number]: number }, P: DropReading?): Drops
 	local T = Config.Spline.Terrain
 	local R = P or plannerReading()
-	local half = Config.Road.Width * 0.5
+	-- the tarmac's edge (DR-8): the section's own width once it has one (the dressing reads
+	-- it), else the width the road has reached, which a section with none holds
+	local w0 = self.spline:widthAt(self.spline.length)
 	local f = self.ground
 	local len = sec.len
 	local n = math.max(1, math.ceil(len / R.Sample - 1e-9))
@@ -998,6 +1127,7 @@ function SplineGen.sideDrops(self: Gen, sec: Spline.Section, startRun: { [number
 		local y = yawAlong(y0, g0, sec.g, u) -- (the height is the grade's integral, as the yaw is the curvature's)
 		local tb = math.tan(knotAlong(b0, sec.b, u))
 		local rx, rz = math.cos(yaw), -math.sin(yaw)
+		local half = (if sec.wd then knotAlong(w0, sec.wd, u) else w0) * 0.5
 		for _, side in { -1, 1 } do
 			local w = knotAlong(startRun[side], (if side < 0 then sec.rl else sec.rr) :: { number }, u)
 			local inside = k ~= 0 and (k > 0) == (side < 0)
@@ -1027,7 +1157,7 @@ end
 function SplineGen.dropBeside(sp: Spline.Spline, s: number, side: number, P: DropReading?): (number, number?, number?, number?)
 	local T = Config.Spline.Terrain
 	local R = P or plannerReading()
-	local half = Config.Road.Width * 0.5
+	local half = sp:halfAt(s) -- (the tarmac's edge there, DR-8)
 	local k = sp:curvatureAt(s)
 	local w = sp:runoffAt(s, side)
 	local inside = k ~= 0 and (k > 0) == (side < 0)
@@ -2341,9 +2471,13 @@ function SplineGen._fitTurn(self: Gen, sec: Spline.Section, item: Item)
 	preview.trng=self.trng:Clone(); preview.grng=self.grng:Clone()
 	preview.xrng=self.xrng:Clone(); preview.crng=self.crng:Clone()
 	preview.dress=nil -- the preview is the road only: nothing is dressed (T-327)
+	-- its width too (DR-8), from a copy of what the width remembers, so the preview is
+	-- as wide as the road the commit lays
+	preview.widthMemo=table.clone(self.widthMemo)
 	local proposed=copyTables(sec)
 	preview:_terrain(proposed)
 	preview:_carve(proposed)
+	preview:_width(proposed)
 	preview.spline:append(proposed)
 	return SplineTurnFit.measure(preview.spline,self.spline.length,preview.spline.length)
 end

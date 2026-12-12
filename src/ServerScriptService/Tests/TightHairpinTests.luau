@@ -54,7 +54,6 @@ end
 -- off the tarmac, that is the distance to the nearer leg's tarmac (no runoff on that side).
 -- Returns the worst share of it, where, and how many points.
 local function drawnAsGround(sp, isl, ctx): (number, string, number)
-	local half = Config.Road.Width * 0.5
 	local worst, at, m = math.huge, "", 0
 	for gz = isl.minZ, isl.maxZ, 3 do
 		for gx = isl.minX, isl.maxX, 3 do
@@ -63,7 +62,7 @@ local function drawnAsGround(sp, isl, ctx): (number, string, number)
 			-- island fades out, and a share under 2% of a bank moves no ground)
 			if w > 0.02 then
 				local s, dd = sp:project(gx, gz, 120)
-				local off = if s and dd then math.abs(dd) - half else nil
+				local off = if s and dd then math.abs(dd) - sp:halfAt(s) else nil -- past the road's own edge there (DR-8)
 				if off and off > 3 then
 					local _, _, past = Ground.at(ctx, gx, gz)
 					m += 1
@@ -95,7 +94,6 @@ end
 
 local function run(check, log, opts)
 	local C = Config.TightHairpin
-	local half = Config.Road.Width * 0.5
 	local under = Config.Spline.Ground.Under
 	for _, dir in { 1, -1 } do
 		local way = if dir > 0 then "left" else "right"
@@ -138,8 +136,8 @@ local function run(check, log, opts)
 		-- 3. the edges
 		local ctx = Ground.context(sp.mountain, sp, isl.minX - 80, isl.minZ - 80, isl.maxX + 80, isl.maxZ + 80)
 		local worstEdge, worstThrough, edgeAt, n = 0, -math.huge, "", 0
-		local d = -dir * half
 		for s = e.sIn, e.sOut, 2 do
+			local d = -dir * sp:halfAt(s) -- the tarmac's edge at the road's own width here (DR-8)
 			local cx, cz = sp:planAt(s)
 			local yaw = sp:yawAt(s)
 			local rx, rz = math.cos(yaw), -math.sin(yaw)
@@ -192,7 +190,7 @@ local function run(check, log, opts)
 				local y = Ground.at(ctx, x, z)
 				-- (only the ground: on the tarmac the road draws itself)
 				local s, dd = sp:project(x, z, 80)
-				local onRoad = s and dd and math.abs(dd) < half
+				local onRoad = s and dd and math.abs(dd) < sp:halfAt(s)
 				-- (only where the island has a say: the cuts and fills beside the road are the
 				-- mountain's, walls on steep ground by design, and GroundTests' to judge)
 				-- (wholly the island only: this road is laid by hand, not fitted to the mountain,
@@ -291,7 +289,7 @@ local function run(check, log, opts)
 							local v = nil
 							if w > 0 then
 								local ps, pd = sp:project(gx, gz, 80)
-								if not (ps and pd and math.abs(pd) < half) then
+								if not (ps and pd and math.abs(pd) < sp:halfAt(ps)) then
 									v = { (Ground.at(gctx, gx, gz)), (Ground.at(bare, gx, gz)) }
 								end
 							end
@@ -335,8 +333,8 @@ local function run(check, log, opts)
 						worstRunoff = math.max(worstRunoff, sp:runoffAt(s, -e.dir))
 					end
 				end
-				local d = -e.dir * half
 				for s = e.sIn, e.sOut, 4 do
+					local d = -e.dir * sp:halfAt(s) -- (DR-8)
 					local cx, cz = sp:planAt(s)
 					local yaw = sp:yawAt(s)
 					local rx, rz = math.cos(yaw), -math.sin(yaw)

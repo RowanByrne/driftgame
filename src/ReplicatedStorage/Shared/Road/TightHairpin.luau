@@ -263,7 +263,6 @@ local SAMPLE = 2 -- studs along each leg's inner edge
 -- `spline` is the laid road (`Road/Spline`).
 function TightHairpin.island(spline: any, e: Entry): Island
 	local C = Config.TightHairpin
-	local half = Config.Road.Width * 0.5
 	local under = Config.Spline.Ground.Under
 	local ax, az = spline:planAt(e.sA)
 	local bx, bz = spline:planAt(e.sB)
@@ -273,7 +272,6 @@ function TightHairpin.island(spline: any, e: Entry): Island
 	local xx, xz = dx / D, dz / D
 	local yaw = spline:yawAt(e.sA)
 	local yx, yz = math.sin(yaw), math.cos(yaw) -- back along the leg in: away from the tip
-	local d = -e.dir * (half + C.IslandRunoff) -- the inside of the turn, both legs
 	local apex = (e.sA + e.sB) * 0.5
 	local isl: any = {
 		entry = e,
@@ -295,6 +293,8 @@ function TightHairpin.island(spline: any, e: Entry): Island
 		maxZ = -math.huge,
 	}
 	local function edge(s: number, ys: { number }, xs: { number }, hs: { number })
+		-- (the tarmac's edge where it is: the road's width eases along it, DR-8)
+		local d = -e.dir * (spline:halfAt(s) + C.IslandRunoff)
 		local cx, cz = spline:planAt(s)
 		local yw = spline:yawAt(s)
 		local px, pz = cx + d * math.cos(yw), cz - d * math.sin(yw)

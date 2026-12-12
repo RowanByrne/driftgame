@@ -74,6 +74,8 @@ export type Station = {
 	wr: number,
 	rl: number, -- the runoff alone, left
 	rr: number,
+	half: number, -- half the tarmac (DR-8: it eases along the road), and how fast it changes per stud
+	hr: number,
 	steep: number, -- how steep the mountain is across the road here, 0 to 1 (T-228)
 	-- the next station's centre and half widths: this station answers for the centre line
 	-- between the two (T-237)
@@ -294,7 +296,7 @@ end
 -- grove's), the tarmac and the longest blend.
 function Ground.reach(): number
 	local G, T = Config.Spline.Ground, Config.Spline.Terrain
-	return Config.Road.Width * 0.5 + math.max(T.RunoffMax, T.GroveRunoff[2]) + G.BlendMax
+	return Config.Road.WidthWide * 0.5 + math.max(T.RunoffMax, T.GroveRunoff[2]) + G.BlendMax
 end
 
 -- What a station is by itself is kept: only stations well short of the road's end, where
@@ -349,7 +351,8 @@ local function line(st: Station): Station
 end
 
 local function surface(st: Station, d: number, ds: number?, near: boolean?): number
-	local half = Config.Road.Width * 0.5
+	-- (the tarmac's edge carried on too: it eases along the road, DR-8)
+	local half = if ds then st.half + math.clamp(ds, -16, 16) * st.hr else st.half
 	local yc, tb = st.yc, st.tb
 	if ds and near then
 		-- within a station's own stretch (`CheckStep` studs): its grade carried on is within a
@@ -413,7 +416,7 @@ local function station(spline: Spline.Spline, s: number, x: number, z: number, f
 	if old then
 		return old
 	end
-	local half = Config.Road.Width * 0.5
+	local half = spline:halfAt(s)
 	local yaw = spline:yawAt(s)
 	local e = 2 -- studs either way, for the rates (the tracks are piecewise linear)
 	local sa, sb = math.max(s - e, 0), math.min(s + e, spline.length)
@@ -437,6 +440,8 @@ local function station(spline: Spline.Spline, s: number, x: number, z: number, f
 		wr = half + rr,
 		rl = rl,
 		rr = rr,
+		half = half,
+		hr = (spline:halfAt(sb) - spline:halfAt(sa)) / span,
 		steep = Ground.steepness(field, x, z, math.cos(yaw), -math.sin(yaw)),
 		bmin = 0,
 		tanA = 1,
@@ -451,7 +456,8 @@ local function station(spline: Spline.Spline, s: number, x: number, z: number, f
 		local sn = math.min(s + spline.checkStep, spline.length)
 		if sn > s then
 			st.nx, st.nz = spline:planAt(sn)
-			st.nwl, st.nwr = half + spline:runoffAt(sn, -1), half + spline:runoffAt(sn, 1)
+			local hn = spline:halfAt(sn)
+			st.nwl, st.nwr = hn + spline:runoffAt(sn, -1), hn + spline:runoffAt(sn, 1)
 		end
 	end
 	do

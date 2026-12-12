@@ -71,7 +71,6 @@ local function runItems(spline: Spline.Spline, side: number, i: number): { Item 
 		return found
 	end
 	local T = Config.Spline.Terrain
-	local half = Config.Road.Width * 0.5
 	local runs = spline:groves(side)
 	local a, b = runs.a[i], runs.b[i]
 	local rng = Random.new(runs.seed[i])
@@ -97,7 +96,8 @@ local function runItems(spline: Spline.Spline, side: number, i: number): { Item 
 		local hi = spline:runoffAt(s, side) - math.max(r * 0.5, 2)
 		if hi - lo >= 1 then
 			local e = lo + (hi - lo) * uE
-			local x, y, z = spline:terrainXYZ(s, side * (half + e))
+			-- (set back from the tarmac's edge where it is: the width eases along the road, DR-8)
+			local x, y, z = spline:terrainXYZ(s, side * (spline:halfAt(s) + e))
 			table.insert(items, {
 				s = s,
 				side = side,

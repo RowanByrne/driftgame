@@ -45,7 +45,6 @@ function Tests.run(...)
 	local SplineWorld = require(DriftFolder.SplineWorld) :: any
 	local D = Config.Drift
 	local O = D.OffRoad
-	local half = Config.Road.Width * 0.5
 	local tanWall = math.tan(math.rad(O.WallAngle))
 
 	local gen = SplineGen.new(SEED)
@@ -80,7 +79,7 @@ function Tests.run(...)
 					end
 				end
 				if clear then
-					local edge = half + spline:runoffAt(s, side)
+					local edge = spline:halfAt(s) + spline:runoffAt(s, side) -- the road's own width here (DR-8)
 					local ctx: Ground.Context? = nil
 					local ys = {}
 					local yaw = spline:yawAt(s)
@@ -163,7 +162,7 @@ function Tests.run(...)
 		local w = SplineWorld.new(spline, nil)
 		local yaw = spline:yawAt(p.s)
 		local outYaw = yaw - p.side * math.pi / 2
-		local x, y, z = spline:surfaceXYZ(p.s, p.side * (half - 3))
+		local x, y, z = spline:surfaceXYZ(p.s, p.side * (spline:halfAt(p.s) - 3))
 		local runner = Sim.newRunner(CFrame.new(x, y + D.RideHeight, z) * CFrame.Angles(0, outYaw, 0))
 		runner.state.velocity = Vector3.new(-math.sin(outYaw), 0, -math.cos(outYaw)) * SPEED
 		runner.state.time = 10
@@ -239,16 +238,21 @@ function Tests.run(...)
 		for _, p in survey do
 			local yaw = spline:yawAt(p.s)
 			local cx, cz = spline:planAt(p.s)
+			local half = spline:halfAt(p.s) -- the road's own width here (DR-8)
 			for _, out in { 20, limit - 20, limit + 20 } do
 				local x = cx + math.cos(yaw) * p.side * (half + out)
 				local z = cz - math.sin(yaw) * p.side * (half + out)
 				-- the truth: the nearest centre-line point of any leg, every 2 studs
-				local best = math.huge
+				local best, bestU = math.huge, first
 				for u = first, spline.length, 2 do
 					local ux, uz = spline:planAt(u)
-					best = math.min(best, math.sqrt((ux - x) ^ 2 + (uz - z) ^ 2))
+					local dist = math.sqrt((ux - x) ^ 2 + (uz - z) ^ 2)
+					if dist < best then
+						best, bestU = dist, u
+					end
 				end
-				local truth = math.max(best - half, 0)
+				-- past the tarmac's edge at that point, at the road's width there (DR-8)
+				local truth = math.max(best - spline:halfAt(bestU), 0)
 				local got = w.offBy(Vector3.new(x, 0, z), limit)
 				n += 1
 				if truth < limit - 2 and not got then
@@ -284,7 +288,7 @@ function Tests.run(...)
 			local w = SplineWorld.new(spline, nil)
 			local yaw = spline:yawAt(gentle.s)
 			local outYaw = if onRoad then yaw else yaw - gentle.side * math.pi / 2
-			local x, y, z = spline:surfaceXYZ(gentle.s - (if onRoad then 60 else 0), if onRoad then 0 else gentle.side * (half + 2))
+			local x, y, z = spline:surfaceXYZ(gentle.s - (if onRoad then 60 else 0), if onRoad then 0 else gentle.side * (spline:halfAt(gentle.s) + 2))
 			local runner = Sim.newRunner(CFrame.new(x, y + D.RideHeight, z) * CFrame.Angles(0, outYaw, 0))
 			runner.state.velocity = Vector3.new(-math.sin(outYaw), 0, -math.cos(outYaw)) * SPEED
 			runner.state.time = 10

@@ -201,6 +201,7 @@ end
 local function plan(spline: any, sc: number?, dc: number?, closingS: number?, x: number, z: number): { [string]: Spec }
 	local R = Config.Road
 	local T = Config.Spline.Terrain
+	-- (the tarmac's width eases along the road, DR-8: each row reads its own, below)
 	local half = R.Width * 0.5
 	local want: { [string]: Spec } = {}
 	local drawn = drawnOf(spline)
@@ -209,7 +210,7 @@ local function plan(spline: any, sc: number?, dc: number?, closingS: number?, x:
 	if drawn then
 		local ci, cj = math.floor(x / CELL), math.floor(z / CELL)
 		local cells = math.ceil(DRAWN_REACH / CELL)
-		local reach = half + T.RunoffMax + T.GroveRunoff[2] + CELL
+		local reach = R.WidthWide * 0.5 + T.RunoffMax + T.GroveRunoff[2] + CELL
 		local h: { [number]: number } = {}
 		local function corner(i: number, j: number): number
 			local k = i * 65536 + j
@@ -239,7 +240,7 @@ local function plan(spline: any, sc: number?, dc: number?, closingS: number?, x:
 				if s and d and math.abs(d) <= reach then
 					hintHere = s
 					local side = if d < 0 then -1 else 1
-					past = math.abs(d) > half + spline:runoffAt(s, side) - DRAWN_INTO
+					past = math.abs(d) > spline:halfAt(s) + spline:runoffAt(s, side) - DRAWN_INTO
 				end
 				if past then
 					local x0, z0 = i * CELL, j * CELL
@@ -348,13 +349,15 @@ local function plan(spline: any, sc: number?, dc: number?, closingS: number?, x:
 	end
 
 	local nc = math.floor(sc / ROW)
-	local tarmacPieces = math.ceil(R.Width / PIECE)
-	local tarmacW = R.Width / tarmacPieces
 	for n = nc - ROWS_EACH_WAY, nc + ROWS_EACH_WAY do
 		local s0, s1 = n * ROW, (n + 1) * ROW
 		if s0 < 0 or s1 > spline.length then
 			continue -- off the start of the road, or past the end of what is laid
 		end
+		-- this row's tarmac, as wide as the road is at its middle (DR-8)
+		half = spline:halfAt((s0 + s1) * 0.5)
+		local tarmacPieces = math.ceil(2 * half / PIECE)
+		local tarmacW = 2 * half / tarmacPieces
 		-- the tarmac
 		for j = 1, tarmacPieces do
 			local d0 = -half + (j - 1) * tarmacW
@@ -430,7 +433,7 @@ local function plan(spline: any, sc: number?, dc: number?, closingS: number?, x:
 	if closingS and closingS >= 0 and closingS <= spline.length and math.abs(closingS - sc) <= ROW * (ROWS_EACH_WAY + 1) then
 		local x, y, z = spline:surfaceXYZ(closingS, 0)
 		local wider = math.max(spline:runoffAt(closingS, -1), spline:runoffAt(closingS, 1)) + T.EdgeDepth
-		local wide = R.Width + 2 * wider
+		local wide = spline:widthAt(closingS) + 2 * wider
 		local bankRise = wide * 0.5 * math.abs(math.tan(spline:bankAt(closingS)))
 		local height = CLOSING_WALL + 2 * bankRise
 		want.closing = {
@@ -500,7 +503,7 @@ local function frame()
 		return
 	end
 	local R = Config.Road
-	local reach = R.Width * 0.5 + Config.Spline.Terrain.RunoffMax + ACROSS
+	local reach = R.WidthWide * 0.5 + Config.Spline.Terrain.RunoffMax + ACROSS
 	local pos = root.Position
 	local s, d = locate(spline, pos.X, pos.Z, reach)
 	local drawn = spline.mountain ~= nil

@@ -80,7 +80,15 @@ export type Section = {
 	-- the legs; from `sBack` to `sGone` it has a say in the ground (no runoff on that side).
 	-- The island between the legs is shaped from it
 	th: { number }?,
+	-- the tarmac's width, kerb to kerb (DR-8, features/road-width.md): knots {ds, w, ...}, the
+	-- last at `len`, EASED between them as the runoff is. Missing, the width holds; a road that
+	-- never carries one is `Config.Road.Width` all the way
+	wd: { number }?,
 }
+
+-- The narrowest tarmac a section may ask for (DR-8): a sanity floor on what arrives, not a
+-- design number (that is `Config.Road.WidthNarrow`). Three of the car's 7.14-stud widths.
+local MIN_WIDTH = 21
 
 -- What is under a point, from `Spline.groundKind`.
 Spline.TARMAC = 0
@@ -119,6 +127,7 @@ export type Spline = typeof(setmetatable(
 		lastCheck: number, -- the last s filed in the hash
 		runL: Track?, -- runoff widths, made on the first section
 		runR: Track?,
+		wide: Track?, -- the tarmac's width (DR-8), made on the first section
 		ups: Spans, -- the uphill side, -1 or 1, or 0 where a section has no mountainside
 		railL: Runs,
 		railR: Runs,
@@ -247,6 +256,7 @@ function Spline.new(origin: Origin?): Spline
 		lastCheck = -math.huge,
 		runL = nil,
 		runR = nil,
+		wide = nil,
 		ups = { e = {}, t = {} },
 		railL = { a = {}, b = {} },
 		railR = { a = {}, b = {} },
@@ -460,6 +470,15 @@ local function checkTerrain(self: Spline, sec: Section)
 			end
 		end
 	end
+	local wd = sec.wd
+	if wd then
+		assert(#wd >= 2 and #wd % 2 == 0 and math.abs(wd[#wd - 1] - len) < 1e-6, "Spline: width knots must end at the section's end")
+		local last = 0
+		for j = 1, #wd, 2 do
+			assert(wd[j] > last - 1e-9 and wd[j + 1] >= MIN_WIDTH, "Spline: width knots in order, never under the car's own few widths")
+			last = wd[j]
+		end
+	end
 	local spans = sec.up
 	if spans then
 		assert(#spans >= 2 and #spans % 2 == 0 and math.abs(spans[#spans - 1] - len) < 1e-6, "Spline: uphill spans must end at the section's end")
@@ -527,6 +546,12 @@ function Spline.append(self: Spline, sec: Section)
 	local runL, runR = self.runL :: Track, self.runR :: Track
 	appendTrack(runL, nil, s0, sec.rl or { sec.len, runL.v[#runL.v] })
 	appendTrack(runR, nil, s0, sec.rr or { sec.len, runR.v[#runR.v] })
+	-- the tarmac's width (DR-8), from whatever the first section asks for
+	if not self.wide then
+		self.wide = newTrack(if sec.wd then sec.wd[2] else Config.Road.Width, true)
+	end
+	local wide = self.wide :: Track
+	appendTrack(wide, nil, s0, sec.wd or { sec.len, wide.v[#wide.v] })
 	appendSpans(self.ups, s0, sec.len, sec.up)
 	appendRuns(self, s0, sec.kr)
 	appendGravel(self, s0, sec.gl)
@@ -619,6 +644,58 @@ end
 -- The mountainside: runoff, edges, K-rails, and the ground past the tarmac (T-140)
 --------------------------------------------------------------------------------
 
+-- THE TARMAC'S WIDTH at `s`, kerb to kerb (DR-8, features/road-width.md). An eased track
+-- like the runoff, so the edge never kinks: it leans in and out along the road and nothing
+-- else about the cross-section changes. Everything that once read `Config.Road.Width` reads
+-- this (or `halfAt`) wherever it has a road and an `s`.
+function Spline.widthAt(self: Spline, s: number): number
+	local t = self.wide
+	if not t then
+		return Config.Road.Width
+	end
+	return (valueAt(t, s))
+end
+
+-- Half of it: the tarmac's edge, studs either side of the centre line.
+function Spline.halfAt(self: Spline, s: number): number
+	local t = self.wide
+	if not t then
+		return Config.Road.Width * 0.5
+	end
+	return (valueAt(t, s)) * 0.5
+end
+
+-- How fast the edge moves out per stud along the road at `s` (d half / ds): what a wall along
+-- the edge leans by.
+function Spline.halfSlopeAt(self: Spline, s: number): number
+	local t = self.wide
+	if not t then
+		return 0
+	end
+	local _, slope = valueAt(t, s)
+	return slope * 0.5
+end
+
+-- The widest the tarmac is anywhere over [s0, s1] (knots and ends: eased, so it never
+-- overshoots them).
+function Spline.widestIn(self: Spline, s0: number, s1: number): number
+	local t = self.wide
+	if not t then
+		return Config.Road.Width
+	end
+	local most = math.max((valueAt(t, s0)), (valueAt(t, s1)))
+	for i = find(t, s0), #t.s do
+		local s = t.s[i]
+		if s > s1 then
+			break
+		end
+		if s >= s0 then
+			most = math.max(most, t.v[i])
+		end
+	end
+	return most
+end
+
 -- Studs of grass past the tarmac on `side` (-1 left, 1 right) at `s`, as chosen.
 function Spline.runoffRaw(self: Spline, s: number, side: number): number
 	local t = if side < 0 then self.runL else self.runR
@@ -652,7 +729,7 @@ function Spline.runoffAt(self: Spline, s: number, side: number): number
 	end
 	local k = self:curvatureAt(s)
 	if k ~= 0 and (k > 0) == (side < 0) then
-		local limit = Config.Spline.Terrain.InsideShare / math.abs(k) - Config.Road.Width * 0.5
+		local limit = Config.Spline.Terrain.InsideShare / math.abs(k) - self:halfAt(s)
 		if w > limit then
 			w = math.max(limit, 0)
 		end
@@ -783,7 +860,7 @@ end
 -- easing flat. `terrainNormal` reads its slope from this, so the step is a step to the car
 -- and the walking tiles, never a slope that tilts the grass beside it.
 local function groundY(self: Spline, s: number, d: number): (number, number, number)
-	local half = Config.Road.Width * 0.5
+	local half = self:halfAt(s)
 	local tb = math.tan(self:bankAt(s))
 	local a = math.abs(d)
 	if a <= half then
@@ -839,7 +916,7 @@ end
 -- LEFT OUT (T-184): it is a step, not a slope, so the grass at its foot and a wheel on its
 -- face both get the grass's own normal.
 function Spline.terrainNormal(self: Spline, s: number, d: number): Vector3
-	if math.abs(d) <= Config.Road.Width * 0.5 then
+	if math.abs(d) <= self:halfAt(s) then
 		return self:normalAt(s, d)
 	end
 	local e = 0.5
@@ -867,7 +944,7 @@ end
 -- What is underfoot at (s, d): TARMAC, GRASS or GRAVEL (the runoff in a gravel run); past
 -- the runoff, GRASS (on a mountain road the car reads the drawn ground there, T-258).
 function Spline.groundKind(self: Spline, s: number, d: number): number
-	local half = Config.Road.Width * 0.5
+	local half = self:halfAt(s)
 	local a = math.abs(d)
 	if a <= half then
 		return Spline.TARMAC

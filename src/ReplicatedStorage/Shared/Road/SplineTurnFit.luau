@@ -35,7 +35,7 @@ function Fit.measure(sp: Spline.Spline, s0:number, s1:number): Reading
 			samples+=1
 		end
 		for _,side in {-1,1} do
-			local w=sp:runoffAt(s,side)+Config.Road.Width*.5
+			local w=sp:runoffAt(s,side)+sp:halfAt(s) -- (the tarmac's edge where it is, DR-8)
 			local d=side*(w+M.TurnSideReach)
 			-- the mountain itself there, so the depth of the cut or the fill
 			local delta=Ground.h(field,x+rx*d,z+rz*d)-sp:terrainY(s,side*w)

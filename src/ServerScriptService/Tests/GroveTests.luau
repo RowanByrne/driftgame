@@ -38,7 +38,6 @@ end
 
 local function run(check)
 	local T = Config.Spline.Terrain
-	local half = Config.Road.Width * 0.5
 	local chunkL = Config.Spline.Mesh.ChunkLength
 
 	-- 1. Where the groves go, over long roads
@@ -122,9 +121,9 @@ local function run(check)
 				else
 					bushes += 1
 				end
-				local s, d = sp:project(it.x, it.z, half + 80)
+				local s, d = sp:project(it.x, it.z, Config.Road.WidthWide * 0.5 + 80)
 				if s and d then
-					local e = math.abs(d) - half
+					local e = math.abs(d) - sp:halfAt(s) -- past the road's own edge here (DR-8)
 					if e <= 0 then
 						onTarmac += 1
 					end
