@@ -326,8 +326,8 @@ local Camera = {
 	-- THE ROAD LIFT (DR-14): "auto adjust camera height to maintain a certain elevation above
 	-- the road. When you crest or are going uphill, I don't like that you lose visibility of
 	-- what's coming because the camera is so low." The spline road's height is read over the
-	-- road ahead, and where it rises above the car the rendered camera swings UP about the car
-	-- at the same radius, still looking at the same point. Like the hill pitch it is applied
+	-- road ahead, and where it rises above the car the rendered camera is raised straight up,
+	-- still looking at the same point. Like the hill pitch it is applied
 	-- downstream of the stepped targets. `RoadLiftShare` AT 0 IS EXACTLY THE CAMERA BEFORE
 	-- IT, and so is any road that is flat or falls away ahead, and no road at all.
 	RoadLiftAhead = 120, -- studs of road ahead read for its rise. OURS (DR-14)
@@ -336,10 +336,8 @@ local Camera = {
 	RoadLiftShare = 0.6, -- studs of camera height per stud the road ahead rises past the free
 	-- two. OURS (DR-14)
 	RoadLiftMax = 14, -- studs. OURS (DR-14). The most the camera is raised by
-	RoadLiftElevationMax = 50, -- deg above the car. OURS (DR-14). A lid on how steep the lift
-	-- may swing the camera; at rest it sits at 26
 	RoadLiftRiseRate = 2, -- per second. OURS (DR-14). How fast it climbs: a 500 ms time constant
-	RoadLiftFallRate = 0.8, -- per second. OURS (DR-14). How fast it comes back down: slower
+	RoadLiftFallRate = 1, -- per second. OURS (DR-14). How fast it comes back down: slower
 	-- than the climb, so a rolling road settles the camera high rather than bobbing it
 	-- THE FRAMING (T-291): "I want the car to sit lower on the screen, closer to the bottom".
 	-- The rendered view is aimed UP by this many degrees, so the car sits lower in the frame.

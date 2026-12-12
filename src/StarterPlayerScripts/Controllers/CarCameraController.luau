@@ -115,8 +115,8 @@
 -- THE ROAD LIFT (DR-14) keeps the eye above the road AHEAD, not only above the car. It reads
 -- the spline road's own height over the next `RoadLiftAhead` studs the car is heading into,
 -- and where that road rises above the car -- a climb, or the top of a crest -- the rendered
--- camera is swung UP about the car by `RoadLiftShare` of the rise, at the same radius,
--- still looking at the same look-at point, eased up at `RoadLiftRiseRate` and down slower
+-- camera is raised straight up by `RoadLiftShare` of the rise, still looking at the same
+-- look-at point, eased up at `RoadLiftRiseRate` and down slower
 -- at `RoadLiftFallRate` so a rolling road does not bob it. Road that is flat or falls away
 -- ahead reads no rise and the lift is exactly zero: the camera above, bit for bit. It runs
 -- after the hill pitch and before the pan and zoom, and nothing upstream reads it.
@@ -556,12 +556,16 @@ end
 -- `RoadLiftRiseRate`, down slower at `RoadLiftFallRate` -- so a rolling road settles the
 -- camera high rather than bobbing it.
 --
--- THE LIFT IS A SWING UP ABOUT THE CAR AT THE SAME RADIUS, like the pan's: the camera keeps
--- its fixed distance (what GroundTiles and the vista read), keeps looking at the same look
--- point, and only climbs, capped at `RoadLiftElevationMax`. It is applied to the RENDERED
--- camera after the hill pitch and before the pan and zoom, and nothing above reads it. Flat
--- road, a road falling away ahead, no road at all, or `RoadLiftShare` at 0: no rise, and the
--- camera is bit for bit the one without this.
+-- THE LIFT IS STRAIGHT UP: the camera keeps its place behind the car and only climbs,
+-- still looking at the same look point. A swing up about the car at the same radius was
+-- built first and measured worse on both counts that matter: for the same height it pitched
+-- the view further down (at 14 studs of lift, 39.5 degrees against 33.3) and dropped the car
+-- further down the screen (8.5 degrees below the look axis against 6.3), because it brings
+-- the camera in over the car. Straight up never moves the camera further back than the zoom
+-- already lets it go, which is what GroundTiles and the vista read. It is applied to the
+-- RENDERED camera after the hill pitch and before the pan and zoom, and nothing above reads
+-- it. Flat road, a road falling away ahead, no road at all, or `RoadLiftShare` at 0: no
+-- rise, and the camera is bit for bit the one without this.
 
 -- The most the road ahead rises above where the car is on it, in studs; 0 with no road.
 local function roadRise(view: View): number
@@ -606,26 +610,11 @@ local function stepLift(rig, dt: number, view: View)
 	end
 end
 
--- An offset from the car swung up so it stands `lift` studs higher, at the same length, and
--- never steeper than `RoadLiftElevationMax` (nor lowered, if it already was). The guard below
--- reads the camera at rest through this same function.
-local function liftedOffset(o: Vector3, lift: number): Vector3
-	local radius = o.Magnitude
-	local flat = Vector3.new(o.X, 0, o.Z)
-	if lift <= 0 or radius < EPS or flat.Magnitude < EPS then
-		return o
-	end
-	local elevation = math.atan2(o.Y, flat.Magnitude)
-	local top = math.max(math.rad(Cam.RoadLiftElevationMax or 90), elevation)
-	local raised = math.min(math.asin(math.clamp((o.Y + lift) / radius, -1, 1)), top)
-	return flat.Unit * (radius * math.cos(raised)) + Vector3.yAxis * (radius * math.sin(raised))
-end
-
-local function applyLift(rig, carPos: Vector3)
+local function applyLift(rig)
 	if rig.lift == 0 then
 		return
 	end
-	rig.position = carPos + liftedOffset(rig.position - carPos, rig.lift)
+	rig.position += Vector3.yAxis * rig.lift
 end
 
 -- -------------------------------------------------------- the roll and the shake (T-072)
@@ -857,7 +846,7 @@ function CarCameraController._advance(rig, view: View, dt: number, pan): CFrame
 	end
 	-- The road lift (DR-14), after the hill pitch: the eye climbs to see over the road ahead.
 	stepLift(rig, dt, view)
-	applyLift(rig, view.position)
+	applyLift(rig)
 
 	-- The player's own hand, LAST: downstream of every target, so the fixed-step feedback
 	-- above cannot see it and the camera is unchanged whenever nobody is panning.
@@ -916,9 +905,9 @@ function CarCameraController._advance(rig, view: View, dt: number, pan): CFrame
 	-- 0.1 limit. The hill pitch turns the camera and its look point together about the car,
 	-- so it does not change the angle; the lean drops the camera in a drift, which puts the
 	-- car a little HIGHER on screen than at rest, so rest is the cautious reading.
-	-- The road lift (DR-14) is the one exception that IS read: swinging the camera up puts
-	-- the car lower on screen, so rest is swung up by the same eased lift. It is eased, like
-	-- the FOV and the zoom, so it hands the guard no frame-to-frame wobble.
+	-- The road lift (DR-14) is the one exception that IS read: raising the camera puts the
+	-- car lower on screen, so rest is raised by the same eased lift. It is eased, like the
+	-- FOV and the zoom, so it hands the guard no frame-to-frame wobble.
 	-- And the aim is eased toward the cap (`CamAimRate`) rather than set, so a zoom notch
 	-- or a launch reframes rather than snaps.
 	local aimUp = Cam.CamAimUp or 0
@@ -926,7 +915,7 @@ function CarCameraController._advance(rig, view: View, dt: number, pan): CFrame
 		local want = math.rad(aimUp)
 		if want > 0 and Cam.CamFrameBottom then
 			local scale = math.max(rig.zoom, Cam.PlayerZoomDollyStart)
-			local off = liftedOffset(Cam.CamOffset * scale, rig.lift * scale)
+			local off = Cam.CamOffset * scale + Vector3.yAxis * (rig.lift * scale)
 			local dist = off.Magnitude
 			if dist > EPS then
 				local below = math.atan2(off.Y, off.Z)
@@ -1590,7 +1579,9 @@ function CarCameraController:DebugRoadProbe(opts)
 					local o = against[frame]
 					local diff = (cf.Position - o.Position).Magnitude
 						+ math.acos(math.clamp(cf.LookVector:Dot(o.LookVector), -1, 1)) * 46
-					out.maxDiffNoLift = math.max(out.maxDiffNoLift, diff)
+					if diff > out.maxDiffNoLift then
+						out.maxDiffNoLift, out.maxDiffNoLiftAt = diff, s
+					end
 					out.framesNoLift += 1
 				end
 				if s >= nextSample then
