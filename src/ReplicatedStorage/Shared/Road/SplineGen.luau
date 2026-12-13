@@ -189,7 +189,9 @@ export type Gen = typeof(setmetatable(
 		wrng: Random, -- the descent legs' weave (T-337), its own stream
 		frng: Random, -- a climb leg's flowing line (DR-16, `Range.ClimbFlow`), its own stream
 		-- the road's width (DR-8, `_width`): the aim and the s it holds to
-		widthMemo: { aim: number, holdTo: number },
+		-- (`run`: the bend still tight at the last section's end, DR-19: which way, how far it has
+		-- turned and its tightest curvature so far)
+		widthMemo: { aim: number, holdTo: number, run: { dir: number, turn: number, peak: number }? },
 		-- how steep the mountain is across each section `_terrain` has read, on average (0 to 1,
 		-- `Ground.steepness`), for its width; weak, so a section dropped is gone from it
 		steepness: { [Spline.Section]: number },
@@ -757,8 +759,8 @@ end
 --           mountain steep across the section (`WidthSteep`, `steepness`, read by `_terrain`)
 --   NORMAL  anything else; a tight hairpin (`TightHairpin.build`: its shape, its legs side by
 --           side, is laid for the normal width, its lobe's fan inside, DR-17); and any bend tighter than `WidthHairpin`
---           (a hairpin), whose extra room is its FAN on
---           the inside instead (DR-15, `_fan`), the lanes normal through it
+--           (a hairpin), the lanes normal through it; its extra room is its FAN on the
+--           inside instead (DR-15, `_fan`), only when it is a full hairpin (DR-19, `_fullHairpinFan`)
 -- A narrow or wide aim HOLDS for `WidthHold` studs past the section that set it, so a
 -- stretch never flickers; a new narrow or wide aim takes over at once.
 function SplineGen._width(self: Gen, sec: Spline.Section)
@@ -827,14 +829,125 @@ function SplineGen._width(self: Gen, sec: Spline.Section)
 			-- (a tight hairpin's lobe fans too, DR-17: on the turn's own side only, not where its
 			-- legs bend out, and to the island's tip, `FanTipMin` from the lobe's centre)
 			self:_fan(sec, Config.TightHairpin.Radius, sec.th[5], R.FanTipMin)
+			memo.run = nil
+		elseif sec.tag == "Start" then
+			self:_fan(sec, nil)
+			memo.run = nil
 		else
-			self:_fan(sec, if hairpin then radius else nil)
+			self:_fullHairpinFan(sec)
 		end
 	end
 end
 
--- A HAIRPIN'S FAN (DR-15, the user's photos of real ones): on any bend tighter than
--- `WidthHairpin` its tarmac fans out on the INSIDE of the turn, past the lanes' edge,
+-- The stretches of a section's curve at least `kMin` tight, each one way round: from `k0` at
+-- its start along its knots (curvature is straight between knots), as { a, b, dir, turn, peak }
+-- in order: where it starts and ends, which way (1 left, -1 right), how far it turns (radians)
+-- and its tightest curvature.
+local function tightStretches(k0: number, knots: { number }, kMin: number): { { a: number, b: number, dir: number, turn: number, peak: number } }
+	local out = {}
+	local cur: { a: number, b: number, dir: number, turn: number, peak: number }? = nil
+	local s, k = 0, k0
+	for j = 1, #knots, 2 do
+		local s1, k1 = knots[j], knots[j + 1]
+		if s1 > s then
+			-- cut the segment where it crosses either way's threshold, and read each piece at its middle
+			local cuts = { 0 }
+			for _, level in { kMin, -kMin } do
+				if (k - level) * (k1 - level) < 0 then
+					table.insert(cuts, (level - k) / (k1 - k))
+				end
+			end
+			table.insert(cuts, 1)
+			table.sort(cuts)
+			for c = 1, #cuts - 1 do
+				local t0, t1 = cuts[c], cuts[c + 1]
+				if t1 > t0 then
+					local ua, ub = s + (s1 - s) * t0, s + (s1 - s) * t1
+					local ka, kb = k + (k1 - k) * t0, k + (k1 - k) * t1
+					local km = 0.5 * (ka + kb)
+					local dir = if km >= kMin then 1 elseif km <= -kMin then -1 else 0
+					if dir ~= 0 then
+						if not cur or cur.dir ~= dir or cur.b < ua - 1e-9 then
+							cur = { a = ua, b = ua, dir = dir, turn = 0, peak = 0 }
+							table.insert(out, cur :: any)
+						end
+						local c2 = cur :: { a: number, b: number, dir: number, turn: number, peak: number }
+						c2.b = ub
+						c2.turn += math.abs(km) * (ub - ua)
+						c2.peak = math.max(c2.peak, math.abs(ka), math.abs(kb))
+					else
+						cur = nil
+					end
+				end
+			end
+		end
+		s, k = s1, k1
+	end
+	return out
+end
+
+-- A FAN ONLY ON A FULL HAIRPIN (DR-19, the user, 2026-12-12: "should require a full, proper
+-- hairpin in order to generate one of these"): a tight bend that turned only 90 degrees into an
+-- S fanned, lopsided, and a short tight piece of the next bend had a stub of fan. Now a bend
+-- gets its fan only when its TIGHT STRETCH (at least `FanTurnRadius` tight, one way round)
+-- reaches a hairpin's tightness (`WidthHairpin`) and turns the road round `FanTurn` degrees or
+-- more, counted on across the joins: a hairpin laid over two or three sections is one stretch.
+-- The section knows only itself and the road behind it, so a stretch split over sections fans
+-- from the section where its turn so far reaches `FanTurn` (eased in there, or carried on if
+-- it already had it). Anywhere else the road has no fan, and one it carries eases out.
+function SplineGen._fullHairpinFan(self: Gen, sec: Spline.Section)
+	local R = Config.Road
+	local memo = self.widthMemo
+	local _, _, _, k0 = self.spline:tip()
+	local stretches = tightStretches(k0, sec.k, 1 / R.FanTurnRadius)
+	local prev = memo.run
+	local runs = {}
+	for i, st in stretches do
+		local turn, peak = st.turn, st.peak
+		-- (the same bend on from the last section: it starts here still tight, the same way round)
+		if i == 1 and prev and st.a < 1e-6 and st.dir == prev.dir then
+			turn += prev.turn
+			peak = math.max(peak, prev.peak)
+		end
+		local full = peak >= 1 / R.WidthHairpin - 1e-9 and math.deg(turn) >= R.FanTurn
+		table.insert(runs, { st = st, turn = turn, peak = peak, full = full })
+	end
+	-- the full hairpin's fan: the one turning furthest, if there is more than one
+	local pick = nil
+	for _, run in runs do
+		if run.full and (not pick or run.turn > pick.turn) then
+			pick = run
+		end
+	end
+	if pick then
+		-- its fan eases in and out within the part at least `FanHold` as tight as its tightest
+		local kFan = R.FanHold * pick.peak
+		local a, b = nil :: number?, 0
+		for _, st in tightStretches(k0, sec.k, kFan) do
+			if st.dir == pick.st.dir and st.b > pick.st.a and st.a < pick.st.b then
+				a = if a then math.min(a, st.a) else st.a
+				b = math.max(b, st.b)
+			end
+		end
+		if a then
+			self:_fan(sec, 1 / pick.peak, nil, nil, { a = a, b = b, dir = pick.st.dir })
+		else
+			self:_fan(sec, nil)
+		end
+	else
+		self:_fan(sec, nil)
+	end
+	-- what the next section carries on: the bend still tight at this one's end
+	local last = runs[#runs]
+	if last and last.st.b >= sec.len - 1e-6 then
+		memo.run = { dir = last.st.dir, turn = last.turn, peak = last.peak }
+	else
+		memo.run = nil
+	end
+end
+
+-- A HAIRPIN'S FAN (DR-15, the user's photos of real ones): on a full hairpin (DR-19,
+-- `_fullHairpinFan`) its tarmac fans out on the INSIDE of the turn, past the lanes' edge,
 -- `FanDepth` studs round the held arc (no deeper than leaves `FanInsideMin` to the bend's
 -- centre past the lanes' half, nor than keeps its edge standable), easing in and out within
 -- the stretch at least `FanHold` as tight as the hold, at about `FanRate` studs a stud. Written as `fn`, signed for the inside: + right, - left. It starts
@@ -843,8 +956,9 @@ end
 -- at the section's end holds it there; any fan left over eases out (`radius` nil: not a
 -- hairpin, or one the other way first eases to nothing). `only` (1 left, -1 right) counts only
 -- the bend that way round as tight, and `insideMin` stands for `FanInsideMin` (a tight
--- hairpin's lobe, DR-17).
-function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: number?, insideMin: number?)
+-- hairpin's lobe, DR-17). `span` gives the stretch to fan in, found already (a full hairpin,
+-- DR-19, `_fullHairpinFan`), in place of reading it off the section here.
+function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: number?, insideMin: number?, span: { a: number, b: number, dir: number }?)
 	local R = Config.Road
 	local len = sec.len
 	local f0 = self.spline:fanAt(self.spline.length)
@@ -874,10 +988,12 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: n
 		return if only then k * only else math.abs(k)
 	end
 	local kPrev, sPrev = k0, 0
-	if mag(k0) >= kHeld * R.FanHold then
+	if span then
+		a, b, dir = span.a, span.b, span.dir
+	elseif mag(k0) >= kHeld * R.FanHold then
 		a, dir = 0, if k0 > 0 then 1 else -1
 	end
-	for j = 1, #sec.k, 2 do
+	for j = 1, if span then 0 else #sec.k, 2 do
 		local sj, kj = sec.k[j], sec.k[j + 1]
 		if mag(kj) >= kHeld * R.FanHold then
 			if not a then

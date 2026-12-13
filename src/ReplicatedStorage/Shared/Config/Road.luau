@@ -51,6 +51,12 @@ return {
 	-- painted with white stripes, the barrier close on the outside). `FanDepth` studs at its
 	-- deepest, round the apex, easing in and out over the turn (`SplineGen._fan`)
 	FanDepth = 26, -- studs: about the lanes' half again
+	-- ONLY ON A FULL HAIRPIN (DR-19, the user, 2026-12-12: "should require a full, proper hairpin"):
+	-- the bend's tight stretch, the road at least `FanTurnRadius` tight one way round, must reach
+	-- `WidthHairpin` and turn the road round at least `FanTurn`, counted on across section joins.
+	-- (A tight bend of about 90 degrees into an S fanned before; real hairpins turn 150 to 172)
+	FanTurn = 150, -- degrees
+	FanTurnRadius = 150, -- studs: the bend counts toward `FanTurn` where it is at least this tight
 	FanInsideMin = 18, -- studs: the fan stops this far short of the bend's centre
 	-- (a tight hairpin's lobe, DR-17: its fan reaches to the island's rounded tip, this far from
 	-- the lobe's centre: half the island at the neck, `TightHairpin.NeckGap`)
@@ -87,7 +93,7 @@ return {
 	WidthSteep = 0.8, -- the mountain's steepness across the road (`Ground.steepness`, 0 to 1),
 	-- averaged over a section, from which it is a cliffside
 	WidthHairpin = 90, -- studs of radius, at most: a bend this tight or tighter is a hairpin, its
-	-- lanes normal and its tarmac fanning out on the inside (the user: "any hairpins that are tighter
+	-- lanes normal and, turning `FanTurn` (DR-19), its tarmac fanning out on the inside (the user: "any hairpins that are tighter
 	-- than a certain radius"; 120 fanned broad U-turns, "not tight enough to deserve this"; the
 	-- road's true hairpins are radius 70 to 90)
 	WidthSweeper = 340, -- studs of radius, at least: an open sweeper (the "Sweeper" bends)...
