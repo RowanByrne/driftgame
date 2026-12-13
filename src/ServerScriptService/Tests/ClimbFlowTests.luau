@@ -34,13 +34,15 @@ local ORIGIN = { x = 0, y = 0, z = 0, yaw = 0 }
 local STEP = 8 -- studs between readings of the ground
 -- main's road before the switch (commit 8d9ad0f), the first 20 000 studs of seeds 1 to 4 from
 -- the origin, fingerprinted as `RoadShapeTests` does (seed 7 is Studio's recorded drive here,
--- so it is not among them)
+-- so it is not among them). Taken again with DR-19 (fans only on full hairpins), which changes
+-- only the sections' fans and the barriers beside them: the curve, grade, bank and width knots
+-- of these four roads are main's to the bit (fingerprinted alone, both ways, in lane 1)
 local TODAY_LENGTH = 20000
 local TODAY = {
-	[1] = "4a360128754c293d",
-	[2] = "6c3f8bd7075b2075",
-	[3] = "21395a6b57afc619",
-	[4] = "0adf84062ea2b0dd",
+	[1] = "6d5377c752311558",
+	[2] = "743fceab244f4816",
+	[3] = "007c32ea1ba47890",
+	[4] = "0e481ccd31c6deff",
 }
 
 local function fmt(x: number, p: number?): string
