@@ -190,8 +190,8 @@ export type Gen = typeof(setmetatable(
 		frng: Random, -- a climb leg's flowing line (DR-16, `Range.ClimbFlow`), its own stream
 		-- the road's width (DR-8, `_width`): the aim and the s it holds to
 		-- (`run`: the bend still tight at the last section's end, DR-19: which way, how far it has
-		-- turned and its tightest curvature so far)
-		widthMemo: { aim: number, holdTo: number, run: { dir: number, turn: number, peak: number }? },
+		-- turned, its tightest curvature so far, and whether it has had its fan)
+		widthMemo: { aim: number, holdTo: number, run: { dir: number, turn: number, peak: number, fanned: boolean }? },
 		-- how steep the mountain is across each section `_terrain` has read, on average (0 to 1,
 		-- `Ground.steepness`), for its width; weak, so a section dropped is gone from it
 		steepness: { [Spline.Section]: number },
@@ -893,8 +893,11 @@ end
 -- reaches a hairpin's tightness (`WidthHairpin`) and turns the road round `FanTurn` degrees or
 -- more, counted on across the joins: a hairpin laid over two or three sections is one stretch.
 -- The section knows only itself and the road behind it, so a stretch split over sections fans
--- from the section where its turn so far reaches `FanTurn` (eased in there, or carried on if
--- it already had it). Anywhere else the road has no fan, and one it carries eases out.
+-- in the section where its turn so far reaches `FanTurn`, and the fan eases out again within
+-- that section: a hairpin has turned round by then, and the next section almost always eases
+-- out of it, where a fan carried over the join eased out across the next bend's entry (55 to
+-- 58 studs past the hairpin, measured on 6 of 16). Once fanned, a stretch is not fanned again.
+-- Anywhere else the road has no fan.
 function SplineGen._fullHairpinFan(self: Gen, sec: Spline.Section)
 	local R = Config.Road
 	local memo = self.widthMemo
@@ -903,14 +906,15 @@ function SplineGen._fullHairpinFan(self: Gen, sec: Spline.Section)
 	local prev = memo.run
 	local runs = {}
 	for i, st in stretches do
-		local turn, peak = st.turn, st.peak
+		local turn, peak, fanned = st.turn, st.peak, false
 		-- (the same bend on from the last section: it starts here still tight, the same way round)
 		if i == 1 and prev and st.a < 1e-6 and st.dir == prev.dir then
 			turn += prev.turn
 			peak = math.max(peak, prev.peak)
+			fanned = prev.fanned
 		end
-		local full = peak >= 1 / R.WidthHairpin - 1e-9 and math.deg(turn) >= R.FanTurn
-		table.insert(runs, { st = st, turn = turn, peak = peak, full = full })
+		local full = not fanned and peak >= 1 / R.WidthHairpin - 1e-9 and math.deg(turn) >= R.FanTurn
+		table.insert(runs, { st = st, turn = turn, peak = peak, full = full, fanned = fanned })
 	end
 	-- the full hairpin's fan: the one turning furthest, if there is more than one
 	local pick = nil
@@ -930,7 +934,12 @@ function SplineGen._fullHairpinFan(self: Gen, sec: Spline.Section)
 			end
 		end
 		if a then
-			self:_fan(sec, 1 / pick.peak, nil, nil, { a = a, b = b, dir = pick.st.dir })
+			self:_fan(sec, 1 / pick.peak, nil, nil, { a = a, b = b, dir = pick.st.dir, ends = true })
+			for j = 2, #(sec.fn or {}), 2 do
+				if math.abs((sec.fn :: { number })[j]) >= R.FanPaintFrom then
+					pick.fanned = true
+				end
+			end
 		else
 			self:_fan(sec, nil)
 		end
@@ -940,7 +949,7 @@ function SplineGen._fullHairpinFan(self: Gen, sec: Spline.Section)
 	-- what the next section carries on: the bend still tight at this one's end
 	local last = runs[#runs]
 	if last and last.st.b >= sec.len - 1e-6 then
-		memo.run = { dir = last.st.dir, turn = last.turn, peak = last.peak }
+		memo.run = { dir = last.st.dir, turn = last.turn, peak = last.peak, fanned = last.fanned }
 	else
 		memo.run = nil
 	end
@@ -957,8 +966,9 @@ end
 -- hairpin, or one the other way first eases to nothing). `only` (1 left, -1 right) counts only
 -- the bend that way round as tight, and `insideMin` stands for `FanInsideMin` (a tight
 -- hairpin's lobe, DR-17). `span` gives the stretch to fan in, found already (a full hairpin,
--- DR-19, `_fullHairpinFan`), in place of reading it off the section here.
-function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: number?, insideMin: number?, span: { a: number, b: number, dir: number }?)
+-- DR-19, `_fullHairpinFan`), in place of reading it off the section here; with `ends`, the fan
+-- is gone by the section's end even where the stretch runs on.
+function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: number?, insideMin: number?, span: { a: number, b: number, dir: number, ends: boolean? }?)
 	local R = Config.Road
 	local len = sec.len
 	local f0 = self.spline:fanAt(self.spline.length)
@@ -989,7 +999,7 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: n
 	end
 	local kPrev, sPrev = k0, 0
 	if span then
-		a, b, dir = span.a, span.b, span.dir
+		a, b, dir = span.a, if span.ends then math.min(span.b, len - 0.5) else span.b, span.dir
 	elseif mag(k0) >= kHeld * R.FanHold then
 		a, dir = 0, if k0 > 0 then 1 else -1
 	end
@@ -1016,7 +1026,7 @@ function SplineGen._fan(self: Gen, sec: Spline.Section, radius: number?, only: n
 	-- the inside: a left turn (k > 0) has its inside on the left
 	local inside = -dir
 	local carried = a <= 1 and f0 * inside > 0 -- the same hairpin, on from the last section
-	local runsOn = b >= len - 1 -- still tight at the section's end
+	local runsOn = b >= len - 1 and not (span and span.ends) -- still tight at the section's end
 	-- (a tight hairpin's lobe fans nearer its centre, where an edge moving along the road swings
 	-- across the ground faster by as much: eased at `FanTipRate`, DR-17)
 	local rate = if insideMin then R.FanTipRate else R.FanRate
