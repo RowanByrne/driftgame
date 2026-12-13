@@ -66,7 +66,28 @@ thinner sections on steep cliffsides. Also, logically apply these adjustments to
      sections carries it on across the join, and what is left eases out in the next section; no
      change anywhere is faster than `FanRate` (one fan easing out as another eased in once stepped
      26 studs in half a stud, measured). Measured on three 15 000-stud roads: 5 to 10 fans each, 6 to
-     26 studs deep.
+     26 studs deep. (Since DR-19, below, a fan is only on a full hairpin and eases out within it.)
+   - **Only on a full hairpin** (DR-19, the user, 2026-12-12: "should require a full, proper hairpin
+     in order to generate one of these"): a tight bend that turned only about 90 degrees into an S
+     fanned, lopsided, and a short tight piece of the next bend had a stub of fan. Now the bend's
+     TIGHT STRETCH (the road at least `FanTurnRadius` 150 tight, one way round) must reach
+     `WidthHairpin` and turn the road round `FanTurn` 150 degrees or more, counted on across
+     section joins (`SplineGen._fullHairpinFan`). Where it doesn't, the road has no fan at all.
+     A section knows only itself and the road behind it, so a hairpin laid over two or three
+     sections fans in the one where its turn so far reaches 150; and the fan eases out within
+     that section, where one carried over the join had eased out 55 to 58 studs past the hairpin,
+     across the next bend's entry. Once fanned, a stretch is not fanned again. The tight hairpins'
+     lobes (step 4) are fanned as before.
+     Measured on eight 20 000-stud roads (seeds 3, 31337, 77, 1234, 2, 5, 42, 99): 81 fans before,
+     of them 59 on bends turning under 150 (stubs 6 to 12 deep on short tight pieces, and full
+     26-deep fans on bends of 74 to 133 degrees); after, 17 (13 hairpins turning 150 to 172, at
+     radius 79 to 89, 19 to 26 deep, and the 4 lobes), none on a lesser bend and none reaching
+     past its tight stretch. Two 40 000-stud roads (11, 2024): 13 fans, all on bends of 152 to
+     204. Left: a hairpin whose last 33 studs come in a section of their own reaches 150 only
+     there, too short to ease a fan in and out, so it has none (seed 31337 at 1 196 studs, 153
+     degrees); and one split over three sections fans from the third (seed 5 at 11 190, its fan
+     starting 68 studs into the tight stretch). Bends of 138 to 149 degrees (about one a seed)
+     are not fanned: `FanTurn` is the number to lower if they should be.
    - **Never steeper at its edge than the car can stand on**: the inside of a turn on a grade climbs as
      much over a shorter way round, so a fan's edge near the centre leaned up to 43 degrees; each fan
      is made only as deep as keeps its edge within `MaxSurfaceTilt` less 3 degrees (measured: most 26,
@@ -131,7 +152,9 @@ In `Config.Road`:
 | `WidthRate` | 0.08 | studs of width per stud of road, averaged over an ease (1.5x at smoothstep's steepest) |
 | `WidthSweeperMax` | 400 | studs of radius, the gentlest sweeper that widens |
 | `WidthSteep` | 0.8 | the mountain's steepness across a section, averaged, from which it is a cliffside |
-| `WidthHairpin` | 120 | studs of radius, at most, for a tight hairpin (turning `WidthHairpinTurn` 120 degrees) |
+| `WidthHairpin` | 90 | studs of radius, at most, for a hairpin: its lanes normal (DR-15) |
+| `FanTurn` | 150 | degrees its tight stretch must turn, across joins, for a fan (DR-19) |
+| `FanTurnRadius` | 150 | studs of radius, at most, where the bend counts toward `FanTurn` |
 
 In `Config.Spline.Ground`: `RunoffUphill` 1.8, `ApronRadius` 120, `Apron` {54, 34}. In
 `Config.Dressing.Barrier`: `LookAhead` 60.
